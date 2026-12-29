@@ -361,6 +361,7 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
     await assentar();
   };
   s.abrir = () => enviarIpc("mostrar");
+  s.relogio = () => app.janelas.find((x) => x.o.title === "Relógio de ponto");
   s.janelaSite = () => app.janelas.findLast((x) => x.url.startsWith(SITE) && !x.fechando && !x.destruida);
   s.novaJanela = () => new app.Janela({ title: "Sólides" });
   s.fecharJanela = async (j) => {

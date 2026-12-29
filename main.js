@@ -511,7 +511,13 @@ function abrirTimer() {
   timer.setAlwaysOnTop(true, "screen-saver");
   timer.loadFile("ui/timer.html");
   timer.webContents.on("did-finish-load", posicionar);
-  timer.on("closed", () => app.quit());
+  const batida = setInterval(tique, 1000);
+  timer.on("closed", () => {
+    // O programa ainda vive um instante, e nada mais pode mexer nesta janela.
+    clearInterval(batida);
+    clearInterval(vibracao);
+    app.quit();
+  });
 }
 
 // ---------- login ----------
@@ -1259,7 +1265,6 @@ app.whenReady().then(async () => {
     responder(["geolocation", "media"].includes(permissao) && wc.getURL().startsWith(`${SITE}/`)));
   abrirTimer();
   carregarDias();
-  setInterval(tique, 1000);
   if (app.isPackaged) {
     limparSobras(pastaBaixados(), process.execPath);
     conferirAtualizacao();

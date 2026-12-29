@@ -415,6 +415,21 @@ async function rodar() {
   await caso("A13", "nenhum pedido fora da Sólides falsa, nenhum programa aberto", async () => {
     assert.deepEqual({ rede: [...falsa.fora, ...naRede], programas }, { rede: [], programas: [] });
   });
+
+  // Último de todos: fecha o relógio e segura o programa aberto, como quando a atualização o fecha.
+  await caso("A26", "fechar com o relógio aberto da lateral não mostra erro", async () => {
+    app.on("before-quit", (ev) => ev.preventDefault());
+    const soltos = [];
+    process.off("uncaughtException", morrer);
+    process.on("uncaughtException", (e) => soltos.push(e.message));
+    ipcMain.emit("menu");
+    const item = menu.find((i) => i.label === "Esconder na lateral");
+    item.click({ ...item, checked: true });
+    ipcMain.emit("mostrar");
+    janela("timer").destroy();
+    await esperar(2500);
+    assert.deepEqual(soltos, []);
+  });
 }
 
 // Registrado antes do main.js: a Sólides falsa já está no lugar quando ele abrir o relógio.
