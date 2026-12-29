@@ -1,6 +1,6 @@
 {
   "name": "relogio-ponto",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Timer que mostra a hora de sair do trabalho, lendo os pontos da Sólides",
   "main": "main.js",
