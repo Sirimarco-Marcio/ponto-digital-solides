@@ -1,7 +1,8 @@
 // Baixa a versão nova, confere e instala por cima da atual. Os dados ficam fora da pasta do programa.
 const { spawn, execFile } = require("node:child_process");
 const { createHash } = require("node:crypto");
-const fs = require("node:fs");
+// O fs do Electron trata app.asar como pasta e não consegue apagar a versão antiga.
+const fs = process.versions.electron ? require("original-fs") : require("node:fs");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { linkDoArquivo, ARQUIVO } = require("./atualizacao");
