@@ -51,6 +51,8 @@
 
 !macro customInstall
   SetShellVarContext current
+  ; O gerador guarda uma cópia do instalador que não usamos: ocupa espaço e assusta o antivírus.
+  RMDir /r "$LOCALAPPDATA\relogio-ponto-updater"
   Delete "$DESKTOP\Relógio de Ponto.lnk"
   Delete "$SMSTARTUP\Relógio de Ponto.lnk"
   ${If} $NaMesa == 1

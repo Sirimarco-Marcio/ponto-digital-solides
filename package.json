@@ -52,7 +52,9 @@
       "shortcutName": "Relógio de Ponto",
       "deleteAppDataOnUninstall": false,
       "include": "instalador/opcoes.nsh",
-      "artifactName": "Instalar-Relogio-de-Ponto.${ext}"
+      "artifactName": "Instalar-Relogio-de-Ponto.${ext}",
+      "packElevateHelper": false,
+      "differentialPackage": false
     },
     "linux": {
       "executableName": "relogio-ponto",
