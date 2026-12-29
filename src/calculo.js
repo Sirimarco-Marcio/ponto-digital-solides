@@ -35,7 +35,7 @@ function calcularDia(dia, agora, cfg = PADRAO) {
     .filter((p) => !p.tipo || p.tipo === "TRABALHANDO")
     .reduce((n, p) => n + (p.saida == null ? 1 : 2), 0);
   const completo = batidos >= (almoco ? 4 : 2); // chegar, sair para almoçar, voltar, ir embora
-  const base = { almoco, completo, previsto, trabalhado, intervalo, saldo: trabalhado - previsto, saida: null };
+  const base = { livre: cfg.modo === "manual", almoco, completo, previsto, trabalhado, intervalo, saldo: trabalhado - previsto, saida: null };
 
   Object.assign(base, { inicio: pontos[0]?.entrada, saiuEm: fimAnterior, voltouEm: aberto });
 
@@ -57,8 +57,9 @@ function calcularDia(dia, agora, cfg = PADRAO) {
 }
 
 // Qual é o próximo ponto a bater: chegar | almocar | voltar | casa | fim
-function proximoPonto({ almoco, estado, intervalo, saida, completo }, agora) {
-  if (completo) return "fim";
+function proximoPonto({ livre, almoco, estado, intervalo, saida, completo }, agora) {
+  // No modo manual o dia não fecha: dá para voltar e sair quantas vezes quiser.
+  if (completo) return !livre ? "fim" : estado === "trabalhando" ? "casa" : "voltar";
   if (estado === "trabalhando") return !almoco || intervalo > 0 || (saida != null && agora >= saida) ? "casa" : "almocar";
   return { almoco: "voltar", fora: "voltar" }[estado] || "chegar";
 }

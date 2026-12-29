@@ -34,7 +34,7 @@ const comSinal = (min) => {
 // Hoje só entra na semana e no acumulado depois de cumprir a jornada ou de bater todos os pontos.
 function saldos(dias, hoje, agora, cfg) {
   const contaHoje = calcularDia(dias.find((d) => d.data === hoje), agora, cfg);
-  const hojeConta = contaHoje.saldo >= 0 || contaHoje.completo;
+  const hojeConta = contaHoje.saldo >= 0 || (contaHoje.completo && contaHoje.estado !== "trabalhando");
   const doDia = (d) => (d.data !== hoje ? d.saldo ?? 0 : hojeConta ? contaHoje.saldo : 0);
   const ate = dias.filter((d) => d.data <= hoje);
   if (!ate.length) return { colunas: [], extra: "" };
