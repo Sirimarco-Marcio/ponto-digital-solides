@@ -106,6 +106,7 @@ Botão direito > **Configurações…**
 - **Avisar antes:** os minutos em que ele vibra, separados por vírgula.
 - **Esconder na lateral após:** segundos sem uso.
 - **Iniciar junto com o computador.**
+- **Modo de tela** (só no Linux): o automático detecta o sistema e usa X11 quando existe, inclusive dentro do Wayland. No Wayland puro, o relógio não consegue ficar por cima das janelas, vibrar nem se esconder na lateral.
 
 ## Seus dados
 
