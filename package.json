@@ -15,7 +15,7 @@
     "pacote:linux": "electron-builder --linux tar.gz --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "^41.10.7",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "jquery": "^3.8.0"
   },

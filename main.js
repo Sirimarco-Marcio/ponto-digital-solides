@@ -486,7 +486,7 @@ function abrirTimer() {
   carregarConfig();
   timer = new BrowserWindow({
     ...TAMANHO, ...posicao,
-    frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, fullscreenable: false,
+    frame: false, transparent: true, hasShadow: false, roundedCorners: false, resizable: false, maximizable: false, fullscreenable: false,
     alwaysOnTop: true, skipTaskbar: true, title: "Relógio de ponto", webPreferences: prefs,
   });
   timer.setAlwaysOnTop(true, "screen-saver");
@@ -901,7 +901,7 @@ function fecharBalao(j) {
 function novoBalao() {
   fecharBalao(janelaPontos);
   const j = (janelaPontos = new BrowserWindow({
-    width: 244, height: 60, show: false, frame: false, transparent: true, hasShadow: false, resizable: false,
+    width: 244, height: 60, show: false, frame: false, transparent: true, hasShadow: false, roundedCorners: false, resizable: false,
     focusable: false, alwaysOnTop: true, skipTaskbar: true, title: "Pontos de hoje", webPreferences: prefs,
   }));
   j.setAlwaysOnTop(true, "screen-saver");
