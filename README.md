@@ -1,8 +1,11 @@
 # Relógio de Ponto
 
-Um relógio pequeno que fica na tela do computador (Windows ou Linux), lê os seus pontos na Sólides (Tangerino) e mostra quanto falta para almoçar, voltar e ir embora. Também bate o ponto com um clique.
+Um relógio pequeno que fica na tela do computador (Windows ou Linux) e mostra quanto falta para almoçar, voltar e ir embora. Bate o ponto com um clique, de dois jeitos:
 
-> Projeto pessoal, sem ligação com a Sólides. O ponto batido por aqui é um **registro oficial**, igual ao do site. Confira se a sua empresa permite antes de usar.
+- **Na Sólides (Tangerino):** lê os seus pontos e bate por lá.
+- **Manual:** para quem é PJ ou não usa a Sólides. Os pontos ficam só no seu computador, com uma ou mais empresas.
+
+> Projeto pessoal, sem ligação com a Sólides. No modo Sólides, o ponto batido por aqui é um **registro oficial**, igual ao do site. Confira se a sua empresa permite antes de usar.
 
 ## Instalar no Windows
 
@@ -48,6 +51,8 @@ Para iniciar junto com o computador, marque a opção em **Configurações…** 
 
 ## Primeiro uso
 
+Não usa a Sólides? Clique em **Não uso a Sólides** na primeira tela e vá para [Modo manual](#modo-manual-pj).
+
 1. O relógio abre pedindo o **código do empregador** e o **PIN**, os mesmos que você usa na Sólides.
 2. A página da Sólides abre com os dados preenchidos. Clique em **Acessar**.
 3. Pronto. O relógio passa a mostrar o seu dia.
@@ -58,7 +63,7 @@ Quando a sessão da Sólides vencer, aparece "Clique para entrar". É só clicar
 
 | O que fazer | O que acontece |
 |---|---|
-| Clicar no **relógio** | Lê os pontos na Sólides e mostra os de hoje, o que falta e o saldo |
+| Clicar nos **números** | Lê os pontos na Sólides e mostra os de hoje, o que falta e o saldo |
 | Clicar no **emoji** | **Bate o ponto na hora**, sem pedir confirmação |
 | Arrastar | Muda o relógio de lugar |
 | Botão direito | Abre o menu |
@@ -94,12 +99,35 @@ O relógio vibra quando faltam 5, 3 e 1 minuto, e fica grande quando dá a hora.
 
 No menu, marque **Esconder na lateral**. O relógio vira uma tira na borda da tela e abre quando você passa o mouse. Sem uso, ele se esconde de novo.
 
+## Modo manual (PJ)
+
+O clique no emoji anota o horário no seu computador. Nada é enviado. Você pode fazer quantas pausas quiser no dia.
+
+**Empresas.** Em **Configurações…**, cadastre cada empresa com as horas por dia, o tempo de almoço e os dias da semana. Cada uma tem os próprios pontos e o próprio saldo.
+
+![Cadastro de empresas](docs/empresas.png)
+
+O relógio escolhe a empresa pelo dia da semana. Para trocar só hoje: botão direito > **Empresa**. Com um ponto aberto, bata a saída antes de trocar.
+
+**Todos os pontos.** Botão direito > **Todos os pontos…** mostra o mês inteiro, de todas as empresas ou de uma só, com o total trabalhado e o saldo.
+
+![Todos os pontos](docs/todos-os-pontos.png)
+
+**Corrigir.** Esqueceu de bater ou clicou sem querer? Botão direito > **Corrigir pontos…**, ou o botão **Corrigir** ao lado do dia. Dá para mudar, adicionar e tirar horários de qualquer dia.
+
+Bom saber:
+- Dia de trabalho sem nenhum ponto não conta como falta.
+- Dia que ficou sem a saída só entra no saldo depois de corrigido.
+- O ponto não passa da meia-noite: quem vira o dia trabalhando precisa corrigir os dois dias.
+- Se você tirar uma empresa, os pontos dela continuam em **Todos os pontos…**.
+
 ## Configurações
 
 Botão direito > **Configurações…**
 
 ![Tela de configurações](docs/configuracoes.png)
 
+- **Bater o ponto:** na Sólides ou manual. Cada modo guarda os próprios pontos, e trocar não apaga nada.
 - **Horas de trabalho por dia:** por padrão, a jornada que a Sólides informa. Desmarque a primeira opção para definir outra. Vale só para o dia de hoje.
 - **Tempo de almoço:** use `00:00` se você não tira almoço.
 - **Sair para almoçar até:** o limite que dispara o aviso.
@@ -110,12 +138,14 @@ Botão direito > **Configurações…**
 
 ## Seus dados
 
-- Tudo fica no seu computador, em `%APPDATA%\relogio-ponto` (Windows) ou `~/.config/relogio-ponto` (Linux). O programa só conversa com a Sólides.
+- Tudo fica no seu computador, em `%APPDATA%\relogio-ponto` (Windows) ou `~/.config/relogio-ponto` (Linux). O programa só conversa com a Sólides e, uma vez por dia, pergunta ao GitHub se há versão nova. No modo manual, só com o GitHub.
 - O código, o PIN e a sessão são criptografados pelo sistema e só abrem no seu usuário.
-- Seus pontos ficam também em `pontos.txt`, nessa mesma pasta. Para abrir: botão direito > **Abrir pontos.txt**.
+- Seus pontos ficam também em um arquivo de texto (`pontos.txt` ou `pontos-manual.txt`), nessa mesma pasta. Para abrir: botão direito > **Abrir pontos.txt**.
 - A Sólides pode pedir localização e câmera ao bater o ponto. O programa libera as duas só para ela.
 
 ## Atualizar e desinstalar
+
+Quando sai uma versão nova, aparecem uma notificação e um ponto verde no relógio. Clique com o botão direito > **Atualizar para…**. A atualização entra por cima e não apaga nada.
 
 **Windows**
 - **Atualizar:** baixe o instalador novo e instale por cima.
