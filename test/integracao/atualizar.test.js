@@ -132,3 +132,29 @@ cenario("I48 download termina com o ponto sendo batido: instala só depois do en
   assert.deepEqual([s.instalacoes, s.saidas], [1, 1]);
   assert.equal(s.tela().etapa, "instalando");
 });
+
+cenario("I49 download termina com a janela da Sólides aberta para terminar um ponto: instala só depois dela fechar", empacotado, async (s) => {
+  let janela;
+  s.bater = async (o) => {
+    o.aoClicar();
+    janela = s.novaJanela();
+    return { tipo: "precisa-janela", msg: "", clicou: true, janela };
+  };
+  await s.ler();
+  await peloAviso(s);
+  await s.emoji();
+  await concluir(s);
+  await s.passar(5000);
+  assert.deepEqual([s.instalacoes, s.saidas, janela.isDestroyed()], [0, 0, false], "fechou a janela da pessoa");
+  s.registrar();
+  await s.fecharJanela(janela);
+  await s.passar(5000);
+  assert.deepEqual([s.instalacoes, s.saidas], [1, 1]);
+});
+
+cenario("I50 a internet cai no meio do download: o motivo aparece em português", empacotado, async (s) => {
+  await peloAviso(s);
+  s.downloads[0].falhar("The operation was aborted due to timeout");
+  await s.passar(1100);
+  assert.equal(s.tela().erro, "Confira a internet e tente de novo.");
+});

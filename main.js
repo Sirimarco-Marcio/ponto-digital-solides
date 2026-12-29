@@ -671,7 +671,7 @@ const naoAnotado = (aviso) => verPontos({ reler: false, titulo: "Ponto não anot
 
 // Um clique no emoji. Cada saída e cada volta depois do dia fechado é perguntada antes.
 function pedirPonto() {
-  if (travado() || estado.batendo) return;
+  if (travado() || estado.batendo || instalando) return;
   reabrir();
   if (manual() && presos.has("manual.json")) return semLivro();
   if (!leuHoje() && !semHistorico()) return verPontos(); // ainda sem os pontos de hoje: só lê
@@ -729,6 +729,7 @@ function pedirLogin(pedido) {
 
 // Só bate uma vez por pedido: nenhum caminho daqui repete o envio.
 async function baterPonto(pedido) {
+  if (instalando) return;
   if (manual()) return anotarPonto(pedido);
   if (estado.batendo) return;
   const conta = lerSegredo("conta.bin");
@@ -1027,7 +1028,7 @@ function menuUltimaSaida() {
 }
 ipcMain.on("menu", () =>
   Menu.buildFromTemplate([
-    ...(versaoNova ? [{ label: `Atualizar para ${versaoNova}…`, enabled: baixando == null, click: instalarVersao }, { type: "separator" }] : []),
+    ...(versaoNova ? [{ label: `Atualizar para ${versaoNova}…`, click: instalarVersao }, { type: "separator" }] : []),
     ...(manual() ? menuManual() : [{ label: "Abrir tela de ponto no Chrome", click: baterPontoNoChrome }]),
     ...menuUltimaSaida(),
     { label: "Ver pontos de hoje", click: () => verPontos() },
@@ -1038,7 +1039,7 @@ ipcMain.on("menu", () =>
     { label: "Configurações…", click: abrirConfig },
     ...(manual() ? [] : [{ label: "Entrar na Sólides", click: entrar }, { label: "Trocar código ou PIN", click: abrirConta }]),
     { type: "separator" },
-    { label: "Procurar atualização", click: () => procurarVersao({ pedido: true }) },
+    { label: "Procurar atualização", click: procurarNaTela },
     { label: "Fechar relógio", click: () => app.quit() },
   ]).popup({ window: timer }));
 ipcMain.handle("salvar-conta", (_, { codigo, pin }) => {
@@ -1058,48 +1059,107 @@ ipcMain.handle("salvar-conta", (_, { codigo, pin }) => {
   return null;
 });
 
-// ---------- aviso de versão nova ----------
+// ---------- versão nova ----------
 let versaoNova = null;
 function notificar(title, body, aoClicar) {
   const n = new Notification({ title, body });
   if (aoClicar) n.on("click", aoClicar);
   n.show();
 }
-// pedido = a pessoa clicou em "Procurar atualização": confere na hora e sempre responde.
-async function procurarVersao({ pedido = false } = {}) {
+const buscar = (url, op) => net.fetch(url, op);
+async function consultarVersao() {
+  const { versao } = await ultimaVersao(buscar);
+  gravar("atualizacao.json", { data: hoje(), versao });
+  return versao;
+}
+// Procura sozinho, uma vez por dia, e só fala se houver versão nova.
+async function procurarVersao() {
   let { data, versao } = ler("atualizacao.json", {}).valor;
-  if (pedido || data !== hoje()) {
+  if (data !== hoje()) {
     try {
-      ({ versao } = await ultimaVersao((url, op) => net.fetch(url, op)));
-      gravar("atualizacao.json", { data: hoje(), versao });
-    } catch {
-      // sem internet: tenta de novo na próxima hora
-      if (pedido) return notificar("Não consegui procurar atualização", "Confira a internet e tente de novo.");
-    }
+      versao = await consultarVersao();
+    } catch {} // sem internet: tenta de novo na próxima hora
   }
-  if (!maisNova(versao, app.getVersion())) {
-    if (pedido) notificar("O relógio está atualizado", `Você já usa a versão ${app.getVersion()}, a mais nova.`);
-    return;
-  }
-  if (versao === versaoNova && !pedido) return;
+  if (!maisNova(versao, app.getVersion()) || versao === versaoNova) return;
   versaoNova = versao;
   enviar();
   notificar(`Relógio de Ponto ${versao} disponível`, "Clique para atualizar. Seus dados continuam.", instalarVersao);
 }
 
-let baixando = null; // porcentagem
-const pastaBaixados = () => path.join(app.getPath("userData"), "atualizacao");
-async function instalarVersao() {
+// ---------- tela de atualização ----------
+let janelaAtualizar = null;
+let atualizacao = { etapa: "procurando" }; // o que a tela mostra; fica guardado para quando ela reabrir
+const telaAberta = () => !!janelaAtualizar && !janelaAtualizar.isDestroyed();
+function mostrarEtapa(nova) {
+  atualizacao = { atual: app.getVersion(), ...nova };
+  if (telaAberta()) janelaAtualizar.webContents.send("atualizacao", atualizacao);
+}
+function abrirAtualizacao() {
+  if (telaAberta()) {
+    janelaAtualizar.show();
+    return janelaAtualizar.focus();
+  }
+  const j = (janelaAtualizar = new BrowserWindow({
+    width: 380, height: 210, useContentSize: true, center: true, resizable: false, maximizable: false, fullscreenable: false,
+    autoHideMenuBar: true, title: "Atualizar o relógio", webPreferences: prefs,
+  }));
+  j.removeMenu();
+  j.loadFile("ui/atualizar.html");
+  j.on("closed", () => janelaAtualizar === j && (janelaAtualizar = null));
+}
+
+async function procurarNaTela() {
+  if (baixando != null) return abrirAtualizacao(); // já está atualizando: mostra onde está
+  mostrarEtapa({ etapa: "procurando" });
+  abrirAtualizacao();
+  let versao;
+  try {
+    versao = await consultarVersao();
+  } catch {
+    if (baixando == null) mostrarEtapa({ etapa: "erro", erro: "Confira a internet e tente de novo." });
+    return;
+  }
   if (baixando != null) return;
-  if (!app.isPackaged) return void shell.openExternal(BAIXAR);
+  if (!maisNova(versao, app.getVersion())) return mostrarEtapa({ etapa: "em-dia" });
+  versaoNova = versao;
+  enviar();
+  mostrarEtapa({ etapa: "disponivel", versao });
+}
+
+let baixando = null; // porcentagem
+let instalando = false; // daqui em diante nenhum ponto novo começa
+const pastaBaixados = () => path.join(app.getPath("userData"), "atualizacao");
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// O clique na notificação, no menu ou na tela já é o pedido para baixar.
+async function instalarVersao() {
+  if (!app.isPackaged) {
+    shell.openExternal(BAIXAR);
+    if (telaAberta()) janelaAtualizar.close();
+    return;
+  }
+  if (baixando != null) return abrirAtualizacao();
   baixando = 0;
+  let versao = versaoNova;
+  const andar = (porcento) => mostrarEtapa({ etapa: "baixando", versao, porcento });
+  andar(0);
+  abrirAtualizacao();
   enviar();
   try {
-    const buscar = (url, op) => net.fetch(url, op);
     const nova = await ultimaVersao(buscar);
     if (!maisNova(nova.versao, app.getVersion())) throw new Error("não há versão mais nova");
-    const arquivo = await baixar(nova, pastaBaixados(), buscar, (n) => (baixando = n));
-    while (estado.batendo) await new Promise((r) => setTimeout(r, 500)); // nunca fecha no meio de um ponto
+    versao = versaoNova = nova.versao;
+    andar(0);
+    const arquivo = await baixar(nova, pastaBaixados(), buscar, (n) => {
+      if (n !== baixando) andar((baixando = n));
+    });
+    // Nunca fecha no meio de um ponto, nem com a janela onde a pessoa ficou de terminar um.
+    while (estado.batendo || (pendente && !pendente.janela.isDestroyed())) await pausa(500);
+    instalando = true;
+    mostrarEtapa({ etapa: "instalando", versao });
+    await pausa(1500); // tempo de ler antes de o relógio fechar
+    // Na próxima abertura ele confere se a versão mudou mesmo.
+    gravar("atualizacao.json", { data: hoje(), versao, instalando: versao });
     if (LINUX) {
       await instalarLinux(arquivo, process.execPath);
       app.relaunch({ execPath: process.execPath, args: semTela(process.argv.slice(1)) });
@@ -1107,11 +1167,33 @@ async function instalarVersao() {
     app.quit();
   } catch (e) {
     baixando = null;
-    enviar();
+    instalando = false;
+    gravar("atualizacao.json", { data: hoje(), versao });
     anotarSessao(`atualizacao: ${e.message}`);
-    notificar("Não consegui atualizar", "O relógio continua funcionando. Clique para baixar pelo navegador.", () => shell.openExternal(BAIXAR));
+    mostrarEtapa({ etapa: "erro", versao, erro: /net::|fetch|abort|timeout/i.test(e.message) ? "Confira a internet e tente de novo." : e.message });
+    enviar();
+    // Com a tela fechada, o erro passaria sem ninguém ver.
+    if (!telaAberta()) notificar("Não consegui atualizar", "O relógio continua funcionando. Clique para ver.", abrirAtualizacao);
   }
 }
+
+// Primeira abertura depois de atualizar: diz uma vez se deu certo.
+function conferirAtualizacao() {
+  const { instalando: alvo, ...resto } = ler("atualizacao.json", {}).valor;
+  if (!alvo) return;
+  gravar("atualizacao.json", resto);
+  if (!maisNova(alvo, app.getVersion())) return notificar("Relógio atualizado", `Agora na versão ${app.getVersion()}.`);
+  versaoNova = alvo;
+  notificar("A atualização não terminou", `O relógio continua na versão ${app.getVersion()}. Clique para tentar de novo.`, instalarVersao);
+}
+
+ipcMain.handle("ler-atualizacao", () => atualizacao);
+ipcMain.on("atualizar", (_, acao) => {
+  if (acao === "instalar") instalarVersao();
+  else if (acao === "procurar") procurarNaTela();
+  else if (acao === "navegador") shell.openExternal(BAIXAR);
+  else if (acao === "fechar" && telaAberta()) janelaAtualizar.close();
+});
 
 // ---------- início ----------
 app.on("second-instance", () => {
@@ -1133,6 +1215,7 @@ app.whenReady().then(async () => {
   setInterval(tique, 1000);
   if (app.isPackaged) {
     limparSobras(pastaBaixados(), process.execPath);
+    conferirAtualizacao();
     setTimeout(() => procurarVersao(), 10000);
     setInterval(() => procurarVersao(), 3600000); // só vai à internet uma vez por dia
   }
