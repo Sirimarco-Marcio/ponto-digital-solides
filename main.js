@@ -300,9 +300,9 @@ function retirar(d) {
 }
 
 const motivo = () => (/mudou a página/.test(estado.erro) ? "A página da Sólides mudou"
-  : /ERR_(INTERNET|NAME|NETWORK|ADDRESS|PROXY)/.test(estado.erro || "") ? "Sem internet" : "Histórico da Sólides fora do ar");
+  : /ERR_(INTERNET|NAME|NETWORK|ADDRESS|PROXY)/.test(estado.erro || "") ? "Sem internet" : "Histórico fora do ar");
 const lidoAs = () => (estado.lidoEm ? new Date(estado.lidoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : null);
-const avisoForaDoAr = () => (lidoAs() ? `Estes são os pontos salvos neste computador, lidos em ${lidoAs()}.` : "Ainda não há pontos salvos neste computador.");
+const dicaDosSalvos = () => `Pontos salvos neste computador, lidos em ${lidoAs()}.`;
 const avisoAguardando = () => {
   const n = aguardando();
   return n ? `${n > 1 ? `${n} pontos batidos aqui ainda não aparecem` : "1 ponto batido aqui ainda não aparece"} no histórico da Sólides.` : "";
@@ -952,7 +952,7 @@ async function verPontos({ reler = true, titulo, aviso, foraDoAr = false } = {})
   let ok = !foraDoAr;
   if (reler && !manual()) {
     const salvos = resumoDoDia(diaDeHoje(), minutosAgora(), cfgConta());
-    mostrar(j, { titulo: "Verificando na Sólides…", linhas: salvos, aviso: salvos.length ? "Pontos salvos neste computador." : "" });
+    mostrar(j, { titulo: "Verificando na Sólides…", linhas: salvos, dica: salvos.length && lidoAs() ? dicaDosSalvos() : undefined });
     ok = await atualizar();
     if (estado.precisaLogin) {
       fecharBalao(j);
@@ -967,7 +967,9 @@ async function verPontos({ reler = true, titulo, aviso, foraDoAr = false } = {})
     titulo: titulo || (!ok ? motivo() : doDia.length ? "Pontos de hoje" : "Nenhum ponto hoje") + (manual() && maisDeUma() ? `: ${empresa().nome}` : ""),
     linhas: doDia,
     ...saldos(diasVistos(), hoje(), minutosAgora(), cfgConta()),
-    aviso: [aviso ?? [ok ? "" : avisoForaDoAr(), avisoAguardando()].filter(Boolean).join(" "), manual() ? "" : avisoDoRelogio(desvio)].filter(Boolean).join(" "),
+    // A dica só aparece com o mouse no ⓘ; na frase fica só o que pede atenção.
+    dica: !ok && lidoAs() ? dicaDosSalvos() : undefined,
+    aviso: [aviso ?? [ok || lidoAs() ? "" : "Ainda não há pontos salvos neste computador.", avisoAguardando()].filter(Boolean).join(" "), manual() ? "" : avisoDoRelogio(desvio)].filter(Boolean).join(" "),
   }, ok ? 10000 : 20000); // mais tempo para ler o aviso
 }
 ipcMain.on("fechar-pontos", () => fecharBalao(janelaPontos));

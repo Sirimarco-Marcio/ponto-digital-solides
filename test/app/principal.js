@@ -312,9 +312,29 @@ async function rodar() {
     assert.equal(falsa.envios.length, 0);
   });
 
+  await caso("A22", "histórico fora do ar com pontos: a explicação aparece só com o mouse no ⓘ", async () => {
+    await novoDia("2027-01-05T15:00:00", [["08:00", "12:00", "TRABALHANDO"], ["13:00", "", "TRABALHANDO"]]);
+    await ler();
+    falsa.foraDoAr = true;
+    await clicar("timer", "#textos");
+    await ate(async () => (await titulo()) === "Histórico fora do ar", "o balão fora do ar", 8000);
+    assert.equal(await texto("pontos", "#aviso"), "");
+    const dica = () => js("pontos", `(() => {
+      const d = document.querySelector("#dica [role=tooltip]"), r = d.getBoundingClientRect();
+      return { visivel: getComputedStyle(d).visibility === "visible", texto: d.textContent, cabe: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+    })()`);
+    janela("pontos").webContents.sendInputEvent({ type: "mouseMove", x: 60, y: 150 });
+    await ate(async () => !(await dica()).visivel, "a dica escondida", 2000);
+    janela("pontos").webContents.sendInputEvent({ type: "mouseMove", ...(await centro("pontos", "#dica")) });
+    await ate(async () => (await dica()).visivel, "a dica aparecer", 2000);
+    const { texto: frase, cabe } = await dica();
+    assert.match(frase, /^Pontos salvos neste computador, lidos em 05\/01\/2027, 15:0\d\.$/);
+    assert.equal(cabe, true, "a dica passa da borda");
+  });
+
   // Por último entre os da tela: o envio sem resposta deixa o relógio ocupado até desistir.
   await caso("A15", "dúvida na tela: \"Não registrou\" limpa o rodapé", async () => {
-    await novoDia("2027-01-05T09:00:00");
+    await novoDia("2027-01-06T09:00:00");
     await ler();
     falsa.cenario = { mudo: true };
     await clicar("timer", "#ponto");

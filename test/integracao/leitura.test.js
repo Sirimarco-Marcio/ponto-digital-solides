@@ -47,3 +47,30 @@ cenario("I29 espera de 5 min depois de um ponto, também depois de reabrir", {},
   await s.passar(1100);
   await recusado("depois de reabrir");
 });
+
+const foraDoAr = () => ({ agora: "2026-12-29T12:30:00", solides: { dias: structuredClone(dias) } });
+
+cenario("I55 histórico fora do ar com pontos salvos: a explicação vai para a dica, sem frase no balão", foraDoAr, async (s) => {
+  await s.ler();
+  await s.passar(11000);
+  s.solides.modo = "sem-tabela";
+  await s.ver();
+  const { titulo, aviso, dica, linhas } = s.balao();
+  assert.equal(titulo, "Histórico fora do ar");
+  assert.equal(aviso, "");
+  assert.equal(dica, "Pontos salvos neste computador, lidos em 29/12/2026, 12:30.");
+  assert.equal(linhas.length > 0, true);
+});
+
+cenario("I55 histórico fora do ar sem nada salvo: a frase continua no balão", { solides: { modo: "sem-tabela" } }, async (s) => {
+  await s.ver();
+  assert.equal(s.balao().aviso, "Ainda não há pontos salvos neste computador.");
+  assert.equal(s.balao().dica, undefined);
+});
+
+cenario("I56 página sem os pontos: o diário guarda o título dela, para saber o que a Sólides mostrou", foraDoAr, async (s) => {
+  s.solides.html = "<html><head><title> Manutenção\n programada </title></head><body>volte mais tarde</body></html>";
+  await s.ver();
+  assert.equal(s.estado().erro, "a página de pontos abriu sem os pontos");
+  assert.match(s.diario(), /erro: a página de pontos abriu sem os pontos \(página "Manutenção programada"\)/);
+});
