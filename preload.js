@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("relogio", {
   aoMudar: (fn) => ipcRenderer.on("estado", (_, e) => fn(e)),
   arrastar: (fase) => ipcRenderer.send("arrastar", fase),
+  mouse: () => ipcRenderer.send("mouse"),
   mostrar: () => ipcRenderer.send("mostrar"),
   clique: () => ipcRenderer.send("clique"),
   baterPonto: () => ipcRenderer.send("bater-ponto"),

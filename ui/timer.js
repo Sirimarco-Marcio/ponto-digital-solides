@@ -50,6 +50,7 @@ relogio.aoMudar((e) => {
   el("ponto").setAttribute("aria-label", dica);
 });
 
+document.addEventListener("mousemove", () => relogio.mouse());
 el("tira").addEventListener("mouseenter", () => relogio.mostrar());
 el("tira").addEventListener("click", () => relogio.mostrar());
 

@@ -9,6 +9,7 @@ const { baterPonto: registrarNaSolides } = require("./src/bater");
 const { resumoDoDia, saldos } = require("./src/resumo");
 const { faseDoDia, avisoCruzado } = require("./src/fases");
 const { PADRAO, erroNaConfig, soCampos, completar } = require("./src/config");
+const { prepararTela, semTela } = require("./src/tela");
 const { iniciaSozinho, mudarInicio } = require("./src/inicio");
 const { juntarDias, gerarTxt } = require("./src/historico");
 
@@ -21,15 +22,14 @@ const TAMANHO = { width: 190, height: 70 };
 const GRANDE = { width: 380, height: 140 }; // quando dá a hora
 const TIRA = { width: 22, height: 64 }; // recolhido na lateral
 
-// No Wayland um programa não pode se posicionar nem ficar por cima: usa o X11.
-if (process.platform === "linux") {
-  app.commandLine.appendSwitch("ozone-platform", "x11");
-  app.disableHardwareAcceleration(); // desnecessária aqui, e derruba o processo de vídeo em alguns drivers
-}
+const LINUX = process.platform === "linux";
+app.commandLine.appendSwitch("lang", "pt-BR"); // horas em 24h
+if (LINUX) app.disableHardwareAcceleration(); // desnecessária aqui, e derruba o processo de vídeo em alguns drivers
 
 // Dados fora da pasta do programa: cada usuário do Windows tem os seus, e reinstalar não apaga.
 app.setPath("userData", process.env.RELOGIO_DADOS || path.join(app.getPath("appData"), "relogio-ponto"));
 const TXT = path.join(app.getPath("userData"), "pontos.txt");
+if (prepararTela(app)) return; // reabre com X11 ou Wayland
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
 const arq = (nome) => path.join(app.getPath("userData"), nome);
@@ -253,7 +253,8 @@ function vigiarUso() {
   if (!lateral || recolhido) return;
   const c = screen.getCursorScreenPoint();
   const b = timer.getBounds();
-  const emCima = c.x >= b.x && c.x < b.x + b.width && c.y >= b.y && c.y < b.y + b.height;
+  // No Linux a posição do mouse fora do app não é confiável: vale o último movimento (ver "mouse").
+  const emCima = !LINUX && c.x >= b.x && c.x < b.x + b.width && c.y >= b.y && c.y < b.y + b.height;
   if (emCima || pegada || estado.batendo || estado.lendo) ultimoUso = Date.now();
   else if (Date.now() - ultimoUso >= config.recolher * 1000) {
     grande = false; // ninguém clicou no aviso: recolhe assim mesmo
@@ -262,6 +263,7 @@ function vigiarUso() {
     posicionar();
   }
 }
+ipcMain.on("mouse", () => (ultimoUso = Date.now()));
 ipcMain.on("mostrar", () => {
   if (!recolhido) return;
   recolhido = false;
@@ -297,17 +299,23 @@ function abrirConta() {
 
 function abrirConfig() {
   if (janelaConfig) return janelaConfig.focus();
-  janelaConfig = new BrowserWindow({ width: 400, height: 500, useContentSize: true, resizable: false, autoHideMenuBar: true, title: "Configurações do relógio", webPreferences: prefs });
+  janelaConfig = new BrowserWindow({ width: 400, height: LINUX ? 580 : 500, useContentSize: true, resizable: false, autoHideMenuBar: true, title: "Configurações do relógio", webPreferences: prefs });
   janelaConfig.loadFile("ui/config.html");
   janelaConfig.on("closed", () => (janelaConfig = null));
 }
-ipcMain.handle("ler-config", () => ({ ...config, iniciarSozinho: iniciaSozinho() }));
+ipcMain.handle("ler-config", () => ({ ...config, iniciarSozinho: iniciaSozinho(), linux: LINUX }));
 ipcMain.handle("salvar-config", (_, nova) => {
   const erro = erroNaConfig(nova);
   if (erro) return erro;
   if (!mudarInicio(!!nova.iniciarSozinho)) return "Não consegui mudar o início junto com o computador.";
+  const mudouTela = LINUX && nova.tela !== config.tela;
   config = soCampos(nova);
   gravarConfig();
+  if (mudouTela) {
+    app.relaunch({ args: semTela(process.argv.slice(1)) });
+    app.quit();
+    return null;
+  }
   faseAnterior = { chave: null, falta: null }; // o alvo mudou: não é um aviso cruzado
   enviar();
   setImmediate(() => janelaConfig?.close());

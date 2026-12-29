@@ -6,6 +6,7 @@ const PADRAO = {
   limiteAlmoco: 14 * 60, // última hora para sair para almoçar
   avisos: [5, 3, 1], // minutos antes; na hora sempre avisa
   recolher: 60, // sem uso, até esconder na lateral
+  tela: "auto", // só no Linux: auto, x11 ou wayland
 };
 
 const inteiro = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
@@ -18,6 +19,7 @@ function erroNaConfig(c) {
   if (!inteiro(c.limiteAlmoco, 1, 1439)) return "Preencha o limite para sair para o almoço.";
   if (!Array.isArray(c.avisos) || !c.avisos.every((a) => inteiro(a, 1, 60))) return "Avisos: números de 1 a 60, separados por vírgula.";
   if (!inteiro(c.recolher, 5, 3600)) return "O tempo para esconder precisa ficar entre 5 e 3600 segundos.";
+  if (!["auto", "x11", "wayland"].includes(c.tela)) return "Escolha o modo de tela.";
   return null;
 }
 

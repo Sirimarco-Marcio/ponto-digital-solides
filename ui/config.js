@@ -10,6 +10,8 @@ relogio.lerConfig().then((c) => {
   for (const t of TEMPOS) el(t).value = paraHora(c[t]);
   el("avisos").value = c.avisos.join(", ");
   el("recolher").value = c.recolher;
+  el("tela").value = c.tela;
+  el("soLinux").hidden = !c.linux;
   travar();
 });
 el("seguirSolides").addEventListener("change", travar);
@@ -22,6 +24,7 @@ el("form").addEventListener("submit", async (ev) => {
     ...Object.fromEntries(TEMPOS.map((t) => [t, paraMin(el(t).value)])),
     avisos: el("avisos").value.split(/[\s,;]+/).filter(Boolean).map(Number),
     recolher: Number(el("recolher").value),
+    tela: el("tela").value,
   });
   el("erro").textContent = erro || "";
 });
