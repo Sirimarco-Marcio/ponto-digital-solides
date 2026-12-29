@@ -184,10 +184,10 @@ Nos dois casos, seus dados continuam. Para apagar também, exclua a pasta de dad
 
 ## Se algo der errado
 
-- **"Histórico da Sólides fora do ar":** o relógio mostra os pontos salvos no computador e tenta de novo a cada 10 minutos. Dá para bater ponto normalmente: o ponto confirmado fica guardado aqui até aparecer no histórico.
+- **"Histórico fora do ar":** o relógio mostra os pontos salvos no computador e tenta de novo a cada 10 minutos. Dá para bater ponto normalmente: o ponto confirmado fica guardado aqui até aparecer no histórico.
 - **"Não sei se registrou":** a Sólides não confirmou o ponto. O relógio não bate outro por cima e confere sozinho até o ponto aparecer. Se você já sabe a resposta, clique em **Registrou** ou **Não registrou**.
 - **"O relógio deste computador está adiantado" (ou atrasado):** as contas usam a hora da Sólides, que é a que vale. Acerte a hora do computador quando puder.
-- **"A Sólides mudou a página de pontos":** o relógio não consegue mais ler o histórico, mas mantém os pontos que já tinha. Procure uma atualização.
+- **"A página mudou":** o relógio não consegue mais ler o histórico, mas mantém os pontos que já tinha. Procure uma atualização.
 - **A empresa só aceita o ponto pelo Chrome:** botão direito > **Abrir tela de ponto no Chrome**.
 
 ## Para quem programa
