@@ -1,0 +1,70 @@
+{
+  "name": "relogio-ponto",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Timer que mostra a hora de sair do trabalho, lendo os pontos da Sólides",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "instalador": "electron-builder --win nsis --x64 --publish never",
+    "pacote:linux": "electron-builder --linux tar.gz --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^41.10.7",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0"
+  },
+  "build": {
+    "appId": "relogio-ponto",
+    "productName": "Relógio de Ponto",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "ui/**",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "instalador"
+    },
+    "win": {
+      "executableName": "RelogioDePonto",
+      "icon": "instalador/icone.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": false,
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046",
+      "shortcutName": "Relógio de Ponto",
+      "deleteAppDataOnUninstall": false,
+      "include": "instalador/opcoes.nsh",
+      "artifactName": "Instalar-Relogio-de-Ponto.${ext}"
+    },
+    "linux": {
+      "executableName": "relogio-ponto",
+      "icon": "instalador/icone.png",
+      "category": "Utility",
+      "artifactName": "relogio-de-ponto-linux.${ext}",
+      "extraResources": [
+        {
+          "from": "instalador/icone.png",
+          "to": "icone.png"
+        }
+      ]
+    }
+  }
+}
