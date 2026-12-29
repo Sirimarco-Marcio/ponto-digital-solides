@@ -341,8 +341,10 @@ async function rodar() {
   };
 
   await caso("A23", "sessão vencida: entra sozinho com um clique, lê e fecha a janela", async () => {
-    await vencer({});
+    let responder;
+    await vencer({ segura: new Promise((r) => (responder = r)) });
     await ate(() => falsa.entradas.length, "o clique em Acessar", 8000);
+    responder();
     await ate(async () => !doSite() && (await titulo()) === "Pontos de hoje", "ler e fechar", 10000);
     assert.equal(falsa.entradas.length, 1);
     assert.ok(falsa.entradas[0].codigo && falsa.entradas[0].pin, "código e PIN preenchidos");
@@ -350,7 +352,9 @@ async function rodar() {
   });
 
   await caso("A24", "PIN recusado: não clica de novo e passa a vez para a pessoa", async () => {
-    await vencer({ recusa: true });
+    let responder;
+    await vencer({ recusa: true, segura: new Promise((r) => (responder = r)) });
+    responder();
     await ate(async () => (await faixa())?.startsWith("Confira"), "a faixa passar a vez", 8000);
     await esperar(2000);
     assert.equal(falsa.entradas.length, 1);

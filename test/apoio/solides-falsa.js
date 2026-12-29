@@ -81,7 +81,7 @@ function criar() {
     dias: {},
     cenario: {},
     foraDoAr: false, // a página de horas responde 503
-    login: null, // { captcha, recusa }: sessão vencida, até alguém entrar
+    login: null, // { captcha, recusa, segura }: sessão vencida, até alguém entrar. A resposta espera a promessa segura
     entradas: [], // cada clique em Acessar
     envios: [], // corpo de cada envio feito pelo clique em Registrar
     fora: [], // pedidos a outro endereço
@@ -102,6 +102,7 @@ function criar() {
       case "/Tangerino/pages/LoginPage": return html(falsa.login ? telaDeLogin(url.search.includes("loginFuncionario"), falsa.login) : LOGIN);
       case "/Tangerino/entrar":
         falsa.entradas.push(Object.fromEntries(url.searchParams));
+        await falsa.login?.segura;
         if (falsa.login?.recusa) return new Response("", { status: 401 });
         falsa.login = null;
         return html("");
