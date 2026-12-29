@@ -335,6 +335,9 @@ async function rodar() {
     await mostra("baixando", { etapa: "baixando", ...versoes, porcento: 45 }, {
       titulo: "Baixando a versão 1.2.2", textos: ["45%"], botoes: [], barra: 45,
     });
+    await mostra("esperando a pessoa", { etapa: "esperando", ...versoes, naSolides: true }, {
+      titulo: "A versão 1.2.2 está pronta", textos: ["Termine o ponto e feche a janela da Sólides para eu instalar."], botoes: [], barra: 100,
+    });
     await mostra("erro no download", { etapa: "erro", ...versoes, erro: "o download parou" }, {
       titulo: "Não consegui atualizar",
       textos: ["O relógio continua funcionando.", "o download parou"],

@@ -128,7 +128,7 @@ cenario("I48 download termina com o ponto sendo batido: instala só depois do en
   assert.deepEqual([s.instalacoes, s.saidas], [0, 0], "instalou ou fechou durante o envio");
   s.registrar();
   responder({ tipo: "ok", msg: "", clicou: true });
-  await s.passar(5000);
+  await s.passar(15000);
   assert.deepEqual([s.instalacoes, s.saidas], [1, 1]);
   assert.equal(s.tela().etapa, "instalando");
 });
@@ -146,15 +146,63 @@ cenario("I49 download termina com a janela da Sólides aberta para terminar um p
   await concluir(s);
   await s.passar(5000);
   assert.deepEqual([s.instalacoes, s.saidas, janela.isDestroyed()], [0, 0, false], "fechou a janela da pessoa");
+  assert.deepEqual([s.tela().etapa, s.tela().naSolides], ["esperando", true], "a tela não diz o que falta");
   s.registrar();
   await s.fecharJanela(janela);
-  await s.passar(5000);
+  await s.passar(15000);
   assert.deepEqual([s.instalacoes, s.saidas], [1, 1]);
 });
 
-cenario("I50 a internet cai no meio do download: o motivo aparece em português", empacotado, async (s) => {
+for (const motivo of ["o download parou", "net::ERR_INTERNET_DISCONNECTED", "The operation was aborted due to timeout"]) {
+  cenario(`I50 a internet cai no meio do download (${motivo}): manda conferir a internet`, empacotado, async (s) => {
+    await peloAviso(s);
+    s.downloads[0].falhar(motivo);
+    await s.passar(1100);
+    assert.equal(s.tela().erro, "Confira a internet e tente de novo.");
+  });
+}
+
+const trabalhando = () => ({ ...empacotado, agora: "2026-12-29T12:00:00", solides: { dias: { "2026-12-29": [["08:00", "", "TRABALHANDO"]] } } });
+
+cenario("I51 download termina com \"Que saída é esta?\" aberta: a resposta vale e só depois instala", trabalhando, async (s) => {
+  await s.ler();
   await peloAviso(s);
-  s.downloads[0].falhar("The operation was aborted due to timeout");
-  await s.passar(1100);
-  assert.equal(s.tela().erro, "Confira a internet e tente de novo.");
+  await s.emoji();
+  assert.equal(s.balao().titulo, "Que saída é esta?");
+  await concluir(s);
+  assert.deepEqual([s.instalacoes, s.tela().etapa], [0, "esperando"]);
+  await s.escolher("almoco");
+  assert.equal(s.cliques, 1, "a saída pedida sumiu");
+  await s.passar(15000);
+  assert.deepEqual([s.instalacoes, s.saidas], [1, 1]);
+});
+
+cenario("I52 download termina com o login do ponto aberto: bate depois de entrar e só então instala", empacotado, async (s) => {
+  await s.ler();
+  await peloAviso(s);
+  s.solides.modo = "login";
+  await s.emoji();
+  assert.equal(s.logins, 1);
+  await concluir(s);
+  await s.passar(5000);
+  assert.deepEqual([s.instalacoes, s.saidas, s.tela().etapa, s.tela().naSolides], [0, 0, "esperando", true]);
+  await s.login();
+  assert.equal(s.cliques, 1, "o ponto pedido sumiu");
+  await s.passar(15000);
+  assert.deepEqual([s.instalacoes, s.saidas], [1, 1]);
+});
+
+cenario("I53 ponto recusado com o download pronto: o aviso fica na tela o tempo de sempre", empacotado, async (s) => {
+  let responder;
+  s.bater = (o) => (o.aoClicar(), new Promise((r) => (responder = r)));
+  await s.ler();
+  await peloAviso(s);
+  await s.emoji();
+  await concluir(s);
+  responder({ tipo: "recusado", msg: "PIN inválido.", clicou: true });
+  await s.passar(8000);
+  assert.equal(s.balao().titulo, "Ponto não registrado");
+  assert.equal(s.saidas, 0, "fechou com o aviso na tela");
+  await s.passar(7000);
+  assert.deepEqual([s.instalacoes, s.saidas], [1, 1]);
 });

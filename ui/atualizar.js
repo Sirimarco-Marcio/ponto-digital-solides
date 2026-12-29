@@ -10,6 +10,10 @@ const TELAS = {
     botoes: [["instalar", "Atualizar agora"], ["fechar", "Depois"]],
   }),
   baixando: ({ versao, porcento = 0 }) => ({ titulo: `Baixando a versão ${versao}`, barra: porcento }),
+  esperando: ({ versao, naSolides }) => ({
+    titulo: `A versão ${versao} está pronta`,
+    texto: naSolides ? "Termine o ponto e feche a janela da Sólides para eu instalar." : "Vou instalar assim que você terminar o ponto.", barra: 100,
+  }),
   instalando: () => ({ titulo: "Instalando", texto: "O relógio vai fechar e abrir de novo sozinho em alguns segundos.", barra: null }),
   // Com versão, o erro foi ao baixar ou instalar; sem ela, foi na procura.
   erro: ({ versao, erro }) => (versao

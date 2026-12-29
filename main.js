@@ -1131,6 +1131,10 @@ let instalando = false; // daqui em diante nenhum ponto novo começa
 const pastaBaixados = () => path.join(app.getPath("userData"), "atualizacao");
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Fechar agora perderia um ponto pedido ou um aviso sobre ele: envio, janela da Sólides, login ou balão na tela.
+const terminandoNaJanela = () => !!pendente && !pendente.janela.isDestroyed();
+const dependeDaPessoa = () => estado.batendo || terminandoNaJanela() || !!aposLogin || !!janelaPontos;
+
 // O clique na notificação, no menu ou na tela já é o pedido para baixar.
 async function instalarVersao() {
   if (!app.isPackaged) {
@@ -1153,8 +1157,11 @@ async function instalarVersao() {
     const arquivo = await baixar(nova, pastaBaixados(), buscar, (n) => {
       if (n !== baixando) andar((baixando = n));
     });
-    // Nunca fecha no meio de um ponto, nem com a janela onde a pessoa ficou de terminar um.
-    while (estado.batendo || (pendente && !pendente.janela.isDestroyed())) await pausa(500);
+    while (dependeDaPessoa()) {
+      const naSolides = !!aposLogin || terminandoNaJanela(); // há janela da Sólides para a pessoa fechar
+      if (atualizacao.etapa !== "esperando" || atualizacao.naSolides !== naSolides) mostrarEtapa({ etapa: "esperando", versao, naSolides });
+      await pausa(500);
+    }
     instalando = true;
     mostrarEtapa({ etapa: "instalando", versao });
     await pausa(1500); // tempo de ler antes de o relógio fechar
@@ -1170,7 +1177,7 @@ async function instalarVersao() {
     instalando = false;
     gravar("atualizacao.json", { data: hoje(), versao });
     anotarSessao(`atualizacao: ${e.message}`);
-    mostrarEtapa({ etapa: "erro", versao, erro: /net::|fetch|abort|timeout/i.test(e.message) ? "Confira a internet e tente de novo." : e.message });
+    mostrarEtapa({ etapa: "erro", versao, erro: /net::|fetch|abort|timeout|parou/i.test(e.message) ? "Confira a internet e tente de novo." : e.message });
     enviar();
     // Com a tela fechada, o erro passaria sem ninguém ver.
     if (!telaAberta()) notificar("Não consegui atualizar", "O relógio continua funcionando. Clique para ver.", abrirAtualizacao);
