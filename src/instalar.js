@@ -94,7 +94,7 @@ async function instalarLinux(arquivo, executavel) {
     trocas.push([de, para]);
   };
   apagar(nova);
-  apagar(antiga);
+  devolver(antiga, pasta); // sobra de uma troca que não deu para desfazer
   try {
     fs.mkdirSync(nova);
     await promisify(execFile)("tar", ["-xzf", arquivo, "-C", nova, "--strip-components=1"]);
