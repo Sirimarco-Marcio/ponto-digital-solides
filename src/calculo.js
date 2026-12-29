@@ -6,7 +6,7 @@ const hhmm = (min) => {
   return `${min < 0 ? "-" : ""}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
 };
 
-// estado: sem-jornada | sem-entrada | trabalhando | almoco | fora
+// estado: sem-jornada | sem-entrada | trabalhando | almoco | pausa | fora
 // saida: hora de sair (null quando não há como saber)
 function calcularDia(dia, agora, cfg = PADRAO) {
   const { almoco } = cfg;
@@ -19,49 +19,61 @@ function calcularDia(dia, agora, cfg = PADRAO) {
   let fechado = 0;
   let intervalo = 0;
   let aberto = null;
-  let fimAnterior = null;
+  let anterior = null; // último ponto fechado
+  const intervalos = [];
   for (const p of pontos) {
-    if (fimAnterior != null) intervalo += Math.max(0, p.entrada - fimAnterior);
+    if (anterior && p.entrada > anterior.saida) {
+      const min = p.entrada - anterior.saida;
+      intervalos.push({ de: anterior.saida, min, motivo: anterior.motivo });
+      intervalo += min;
+    }
     if (p.saida == null) {
       aberto = p.entrada;
       break;
     }
     fechado += p.saida - p.entrada;
-    fimAnterior = p.saida;
+    anterior = p;
   }
 
+  const almocoMarcado = pontos.some((p) => p.motivo === "almoco");
+  let doAlmoco = intervalos.find((i) => i.motivo === "almoco");
+  // Sem ninguém dizer qual foi, o almoço é o maior intervalo, se tiver pelo menos metade do tempo dele.
+  if (!almocoMarcado && almoco) doAlmoco = intervalos.filter((i) => !i.motivo && i.min >= almoco / 2).sort((a, b) => b.min - a.min)[0];
+  const almocou = !!doAlmoco;
+  const almocado = doAlmoco?.min ?? 0;
+
+  const saiuEm = anterior?.saida ?? null;
   const trabalhado = fechado + (aberto != null ? Math.max(0, agora - aberto) : 0);
-  const batidos = pontos
-    .filter((p) => !p.tipo || p.tipo === "TRABALHANDO")
-    .reduce((n, p) => n + (p.saida == null ? 1 : 2), 0);
-  const completo = batidos >= (almoco ? 4 : 2); // chegar, sair para almoçar, voltar, ir embora
-  const base = { livre: cfg.modo === "manual", almoco, completo, previsto, trabalhado, intervalo, saldo: trabalhado - previsto, saida: null };
-
-  Object.assign(base, { inicio: pontos[0]?.entrada, saiuEm: fimAnterior, voltouEm: aberto });
-
-  if (!pontos.length) return { ...base, estado: previsto ? "sem-entrada" : "sem-jornada" };
-  if (!previsto) return { ...base, estado: aberto != null ? "trabalhando" : "fora" };
-
   const falta = previsto - fechado;
-  if (aberto != null) {
-    // Almoço conta o tempo configurado no mínimo: o que ainda não foi tirado empurra a saída.
-    const almocoRestante = Math.max(0, almoco - intervalo);
-    return { ...base, estado: "trabalhando", saida: aberto + falta + almocoRestante };
-  }
-  if (!completo && falta > 0 && intervalo < almoco) {
-    // Saiu e ainda falta jornada: está no almoço. Volta no tempo do almoço, ou agora se já passou disso.
-    const volta = Math.max(agora, fimAnterior + almoco - intervalo);
-    return { ...base, estado: "almoco", saida: volta + falta };
-  }
-  return { ...base, estado: "fora" };
+  const almocoRestante = Math.max(0, almoco - almocado);
+
+  const conta = (estado, saida = null) => ({
+    estado, saida, completo: estado === "fora", almoco, almocou, almocado, almocoMarcado, almocoDe: doAlmoco?.de ?? null,
+    previsto, trabalhado, intervalo, saldo: trabalhado - previsto, inicio: pontos[0]?.entrada, saiuEm, voltouEm: aberto,
+  });
+
+  if (!pontos.length) return conta(previsto ? "sem-entrada" : "sem-jornada");
+  // Almoço conta o tempo configurado no mínimo: o que ainda não foi tirado empurra a saída.
+  if (aberto != null) return conta("trabalhando", previsto ? aberto + falta + almocoRestante : null);
+  const motivo = anterior.motivo;
+  if (!previsto) return conta(motivo === "volto" || motivo === "almoco" ? "pausa" : "fora");
+  if (motivo === "volto") return conta("pausa", agora + Math.max(0, falta) + almocoRestante);
+  // Sem motivo, sair devendo jornada e sem ter almoçado é o almoço.
+  if (motivo === "almoco" || (!motivo && almoco && !almocou && falta > 0))
+    return conta("almoco", Math.max(agora, saiuEm + almoco) + Math.max(0, falta));
+  return conta("fora");
 }
 
 // Qual é o próximo ponto a bater: chegar | almocar | voltar | casa | fim
-function proximoPonto({ livre, almoco, estado, intervalo, saida, completo }, agora) {
-  // No modo manual o dia não fecha: dá para voltar e sair quantas vezes quiser.
-  if (completo) return !livre ? "fim" : estado === "trabalhando" ? "casa" : "voltar";
-  if (estado === "trabalhando") return !almoco || intervalo > 0 || (saida != null && agora >= saida) ? "casa" : "almocar";
-  return { almoco: "voltar", fora: "voltar" }[estado] || "chegar";
+function proximoPonto({ almoco, almocou, estado, saida }, agora) {
+  if (estado === "trabalhando") return !almoco || almocou || (saida != null && agora >= saida) ? "casa" : "almocar";
+  return { almoco: "voltar", pausa: "voltar", fora: "fim" }[estado] || "chegar";
 }
 
-module.exports = { calcularDia, proximoPonto, hhmm };
+// Motivos oferecidos ao bater uma saída, o mais provável primeiro.
+function opcoesDeSaida(conta, agora) {
+  const opcoes = proximoPonto(conta, agora) === "almocar" ? ["almoco", "volto", "fim"] : ["fim", "volto", "almoco"];
+  return opcoes.filter((o) => o !== "almoco" || (conta.almoco && !conta.almocoMarcado));
+}
+
+module.exports = { calcularDia, proximoPonto, opcoesDeSaida, hhmm };

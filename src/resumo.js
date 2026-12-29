@@ -8,10 +8,11 @@ const duracao = (min) => {
 
 function resumoDoDia(dia, agora, cfg) {
   const pontos = (dia?.pontos || []).filter((p) => p.entrada != null).sort((a, b) => a.entrada - b.entrada);
+  const conta = calcularDia(dia, agora, cfg);
   const linhas = [];
   let fim = null;
   for (const p of pontos) {
-    if (fim != null && p.entrada > fim) linhas.push({ classe: "pausa", texto: "intervalo", tempo: duracao(p.entrada - fim) });
+    if (fim != null && p.entrada > fim) linhas.push({ classe: "pausa", texto: fim === conta.almocoDe ? "almoço" : "fora", tempo: duracao(p.entrada - fim) });
     const nome = p.tipo && p.tipo !== "TRABALHANDO" ? ` (${p.tipo.toLowerCase()})` : "";
     linhas.push({
       classe: "",
@@ -20,7 +21,7 @@ function resumoDoDia(dia, agora, cfg) {
     });
     fim = p.saida;
   }
-  if (linhas.length) linhas.push({ classe: "total", texto: "Trabalhado", tempo: duracao(calcularDia(dia, agora, cfg).trabalhado) });
+  if (linhas.length) linhas.push({ classe: "total", texto: "Trabalhado", tempo: duracao(conta.trabalhado) });
   return linhas;
 }
 

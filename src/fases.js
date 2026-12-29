@@ -13,13 +13,15 @@ const notaDaManha = (inicio, previsto, agora, limite) => 1 - parte(inicio, Math.
 
 // valor em minutos; negativo = ainda falta, positivo = já passou.
 function faseDoDia(conta, agora, destacado = false, { limiteAlmoco: limite, avisos } = PADRAO) {
-  const { estado, previsto, saldo, saida, intervalo, inicio, saiuEm, almoco } = conta;
+  const { estado, previsto, saldo, saida, inicio, saiuEm, almoco, almocou } = conta;
   if (estado === "sem-entrada" || estado === "sem-jornada") return null;
+  if (estado === "pausa")
+    return { chave: "pausa", alvo: null, nota: 0.5, rotulo: `Fora desde ${hhmm(saiuEm)}`, valor: agora - saiuEm, semSinal: true };
   if (estado === "fora" || saida == null)
     return { chave: "fim", alvo: null, nota: 1 - entre01(Math.abs(saldo) / EXTRA_VERMELHO), rotulo: "Saldo do dia", valor: saldo, saldo: true };
 
   if (estado === "almoco") {
-    const volta = saiuEm + almoco - intervalo;
+    const volta = saiuEm + almoco;
     return {
       chave: "almoco", alvo: volta, nota: 1 - parte(saiuEm, volta, agora),
       rotulo: `${agora >= volta ? "Volta era" : "Voltar às"} ${hhmm(volta)}`, valor: agora - volta,
@@ -27,7 +29,7 @@ function faseDoDia(conta, agora, destacado = false, { limiteAlmoco: limite, avis
   }
 
   const paraSair = { rotulo: `${agora >= saida ? "Saída era" : "Sair às"} ${hhmm(saida)}`, valor: agora - saida };
-  if (almoco && intervalo === 0 && agora < saida && inicio < limite) {
+  if (almoco && !almocou && agora < saida && inicio < limite) {
     const falta = limite - agora;
     const mostrarLimite = (falta > 0 && falta <= Math.max(0, ...avisos)) || (falta <= 0 && destacado);
     return {
