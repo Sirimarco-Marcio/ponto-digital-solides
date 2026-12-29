@@ -100,7 +100,9 @@ async function clicar(nome, seletor, contem) {
 
 const falhas = [];
 let total = 0;
+const so = process.argv.filter((a) => /^A\d+$/.test(a)); // npm run test:app -- A19 A20
 async function caso(id, nome, corpo) {
+  if (so.length && !so.includes(id)) return;
   total++;
   let limite;
   try {
@@ -167,6 +169,10 @@ const DA_PAGINA = {
   A7: ["comunicado aberto antes do clique", [sucesso({ modalAntes: true, atraso: 1500 }), { tipo: "ok" }]],
   A8: ["janela nova da Sólides sem envio", [{ modalNovo: true, semEnvio: true }, { tipo: "precisa-janela", janela: true }]],
   A9: ["tela de ponto deslogada", [{ deslogado: true }, { tipo: "login", clicou: false }]],
+  A19: ["a tela recarrega antes do clique: começa de novo e clica uma vez só", [sucesso({ recarregaAntes: true }), { tipo: "ok", envios: [ENVIO] }]],
+  A20: ["a tela recarrega ou congela no clique: dúvida, sem ficar preso", 
+    [{ mudo: true, recarregaDepois: true }, { tipo: "incerto" }],
+    [{ mudo: true, congela: true }, { tipo: "incerto" }]],
   A17: ["recusa com HTTP 500 e resposta vazia são dúvida",
     [responde(500, { sucesso: false, mensagem: "Erro interno" }), { tipo: "incerto" }],
     [responde(200, {}), { tipo: "incerto" }]],
@@ -292,6 +298,8 @@ async function rodar() {
     assert.equal(falsa.envios.length, 1, "envios");
   });
 
+  await daPagina("A19");
+  await daPagina("A20");
   await daPagina("A17");
   await daPagina("A18");
 
@@ -304,9 +312,16 @@ async function rodar() {
 app.whenReady().then(() => {
   // O menu continua de verdade, mas não aparece: guardo os itens para clicar por código.
   const montar = Menu.buildFromTemplate.bind(Menu);
+  let dentro = false; // o Electron chama de novo para cada submenu
   Menu.buildFromTemplate = (itens) => {
+    if (dentro) return montar(itens);
     menu = itens;
-    return Object.assign(montar(itens), { popup() {} });
+    dentro = true;
+    try {
+      return Object.assign(montar(itens), { popup() {} });
+    } finally {
+      dentro = false;
+    }
   };
   const ses = session.fromPartition("persist:solides");
   ses.protocol.handle("https", falsa.atender);

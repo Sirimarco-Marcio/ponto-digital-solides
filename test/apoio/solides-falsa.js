@@ -31,7 +31,8 @@ const LOGIN = `<!doctype html><meta charset="utf-8"><form><input name="loginForm
 const telaDeDentro = `<!doctype html><meta charset="utf-8"><a href="/logout">sair</a>
 <iframe src="/Tangerino/baterPonto/" style="width:600px;height:400px"></iframe>`;
 
-// cenario: { resposta: { status, corpo }, atraso, mudo, antigo, semEnvio, outroAjax, toastAntes, toastNovo, modalAntes, modalNovo }
+// cenario: { resposta: { status, corpo }, atraso, mudo, antigo, semEnvio, outroAjax, toastAntes, toastNovo, modalAntes, modalNovo,
+//   recarregaAntes (a tela recarrega uma vez, antes do clique), recarregaDepois (recarrega no clique), congela (a tela para de responder no clique) }
 const quadro = (cenario) => `<!doctype html><meta charset="utf-8">
 <script src="/Tangerino/baterPonto/jquery.js"></script>
 <input id="codigoEmpregador"><input id="codigoPin"><button id="registraPonto">Registrar</button><div id="toast-container"></div>
@@ -43,6 +44,9 @@ const quadro = (cenario) => `<!doctype html><meta charset="utf-8">
     data: { origem, codigo: campo("codigoEmpregador").value, pin: campo("codigoPin").value } });
   const toast = (t) => campo("toast-container").insertAdjacentHTML("beforeend", '<div class="toast-error">' + t + "</div>");
   const modal = () => document.body.insertAdjacentHTML("beforeend", '<div class="modal" style="display:block">Comunicado</div>');
+  // Como na Sólides, a localização demora: é nesse meio tempo que a tela recarrega.
+  if (C.recarregaAntes) navigator.geolocation.getCurrentPosition = (ok) => setTimeout(() => ok({}), 3000);
+  if (C.recarregaAntes && window.name !== "2") setTimeout(() => { window.name = "2"; location.reload(); }, 1500);
   if (C.antigo) enviar("antigo");
   if (C.toastAntes) toast(C.toastAntes);
   if (C.modalAntes) modal();
@@ -51,6 +55,8 @@ const quadro = (cenario) => `<!doctype html><meta charset="utf-8">
     if (C.modalNovo) modal();
     if (C.outroAjax) jQuery.ajax({ url: "/Tangerino/baterPonto/outro" });
     if (!C.semEnvio) enviar("clique");
+    if (C.recarregaDepois) setTimeout(() => location.reload(), 100);
+    if (C.congela) setTimeout(() => { for (;;); }, 100);
   };
 </script>`;
 
