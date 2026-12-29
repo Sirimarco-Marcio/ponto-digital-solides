@@ -1,11 +1,12 @@
 // Motivo de cada saída. A Sólides não guarda isso: fica só neste computador.
-const { deTrabalho, parecido } = require("./local");
+const { deTrabalho } = require("./local");
 
 const MOTIVOS = ["almoco", "volto", "fim"];
 const MESMA_SAIDA = 3; // minutos
+const PERTO = 10; // o relógio daqui e o da Sólides podem diferir um pouco
 
 function anotar(lista, h, motivo) {
-  const outros = lista.filter((x) => Math.abs(x.h - h) > MESMA_SAIDA);
+  const outros = lista.filter((x) => Math.abs(x.h - h) > (motivo ? MESMA_SAIDA : PERTO));
   return [...outros, ...(motivo ? [{ h, motivo }] : [])].sort((a, b) => a.h - b.h);
 }
 
@@ -13,7 +14,7 @@ function anotar(lista, h, motivo) {
 function comMotivos(dia, lista = []) {
   if (!dia) return dia;
   const pares = lista
-    .flatMap((m) => dia.pontos.filter((p) => deTrabalho(p) && p.saida != null && parecido(p.saida, m.h)).map((p) => ({ p, m })))
+    .flatMap((m) => dia.pontos.filter((p) => deTrabalho(p) && p.saida != null && Math.abs(p.saida - m.h) <= PERTO).map((p) => ({ p, m })))
     .sort((a, b) => Math.abs(a.p.saida - a.m.h) - Math.abs(b.p.saida - b.m.h));
   const doPonto = new Map();
   const usados = new Set();

@@ -39,3 +39,10 @@ test("U23b anotar a 3 min troca, a 4 min acrescenta", () => {
   assert.deepEqual(anotar(um, 603, "fim"), [{ h: 603, motivo: "fim" }]);
   assert.deepEqual(anotar(um, 604, "fim"), [{ h: 600, motivo: "volto" }, { h: 604, motivo: "fim" }]);
 });
+test("U50 o motivo não gruda numa saída de horas antes", () => {
+  const d = { pontos: [{ tipo: "TRABALHANDO", entrada: 480, saida: 720 }, { tipo: "TRABALHANDO", entrada: 780, saida: null }] };
+  for (const h of [780, 840, 900]) assert.equal(comMotivos(d, [{ h, motivo: "volto" }]).pontos[0].motivo, undefined, `motivo ${h}`);
+});
+test("U51 tirar o motivo vale para a saída em que ele aparece", () => {
+  assert.deepEqual(anotar([{ h: 725, motivo: "volto" }], 720, null), []);
+});
