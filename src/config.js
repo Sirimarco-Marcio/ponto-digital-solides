@@ -1,0 +1,32 @@
+// Preferências da pessoa. Tempos em minutos, menos "recolher" (segundos).
+const PADRAO = {
+  seguirSolides: true, // usa a jornada que a Sólides informa para o dia
+  jornada: 480, // vale quando seguirSolides está desligado
+  almoco: 60, // 0 = não tira almoço
+  limiteAlmoco: 14 * 60, // última hora para sair para almoçar
+  avisos: [5, 3, 1], // minutos antes; na hora sempre avisa
+  recolher: 60, // sem uso, até esconder na lateral
+};
+
+const inteiro = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+
+// Devolve a mensagem de erro, ou null se está tudo certo.
+function erroNaConfig(c) {
+  if (typeof c?.seguirSolides !== "boolean") return "Escolha de onde vem a jornada.";
+  if (!inteiro(c.jornada, 60, 960)) return "A jornada precisa ficar entre 1h e 16h.";
+  if (!inteiro(c.almoco, 0, 240)) return "O almoço precisa ficar entre 0 e 4h.";
+  if (!inteiro(c.limiteAlmoco, 1, 1439)) return "Preencha o limite para sair para o almoço.";
+  if (!Array.isArray(c.avisos) || !c.avisos.every((a) => inteiro(a, 1, 60))) return "Avisos: números de 1 a 60, separados por vírgula.";
+  if (!inteiro(c.recolher, 5, 3600)) return "O tempo para esconder precisa ficar entre 5 e 3600 segundos.";
+  return null;
+}
+
+const soCampos = (c) => Object.fromEntries(Object.keys(PADRAO).map((k) => [k, c?.[k] ?? PADRAO[k]]));
+
+// Arquivo antigo, incompleto ou estragado cai no padrão.
+function completar(salvo) {
+  const c = soCampos(salvo);
+  return erroNaConfig(c) ? { ...PADRAO } : c;
+}
+
+module.exports = { PADRAO, erroNaConfig, soCampos, completar };
