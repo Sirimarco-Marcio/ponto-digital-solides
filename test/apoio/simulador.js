@@ -11,6 +11,7 @@ const { SITE, pagina, registrar, dataDe, horaDe } = require("./solides-falsa");
 const RAIZ = path.resolve(__dirname, "../..");
 const MAIN = path.join(RAIZ, "main.js");
 const BATER = path.join(RAIZ, "src", "bater.js");
+const INSTALAR = path.join(RAIZ, "src", "instalar.js");
 
 const novaPasta = () => fs.mkdtempSync(path.join(os.tmpdir(), "relogio-teste-"));
 // setImmediate fica de verdade: é com ele que as promessas pendentes assentam.
@@ -18,7 +19,7 @@ const assentar = async (voltas = 20) => {
   for (let i = 0; i < voltas; i++) await new Promise((r) => setImmediate(r));
 };
 
-async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = true, agora = "2026-12-29T08:00:00", solides = {}, bater, presos = [] } = {}) {
+async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = true, agora = "2026-12-29T08:00:00", solides = {}, bater, presos = [], empacotado = false, github = {} } = {}) {
   solides = Object.assign(solides, { dias: {}, previsto: "08:00", modo: "ok", adiantado: 0, html: null, semData: false, ...solides });
   if (conta) fs.writeFileSync(path.join(pasta, "conta.bin"), JSON.stringify({ codigo: "0000", pin: "1111" }));
   const gravar = (nome, v) => fs.writeFileSync(path.join(pasta, nome), typeof v === "string" ? v : JSON.stringify(v));
@@ -26,6 +27,24 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
   for (const [nome, v] of Object.entries(arquivos)) gravar(nome, v);
 
   const s = { pasta, solides, cliques: 0, logins: 0, pedidos: 0, tentativas: 0, spawns: 0, notificacoes: [], baloes: [], erros: [] };
+  // Atualização: GitHub de mentira, download que o teste conduz e instalação que só é contada.
+  Object.assign(s, { github: { tag: "v1.2.2", falha: false, ...github }, downloads: [], instalacoes: 0, saidas: 0, telas: [], avisosClicaveis: [] });
+  const falsoInstalar = {
+    baixar: (nova, pasta, buscar, aoAndar) => new Promise((concluir, falhar) =>
+      s.downloads.push({ andar: aoAndar, concluir: () => concluir(path.join(pasta, "pacote-falso")), falhar: (m) => falhar(new Error(m)) })),
+    instalarWindows: async () => void s.instalacoes++,
+    instalarLinux: async () => void s.instalacoes++,
+    limparSobras() {},
+  };
+  const doGithub = async () => {
+    await assentar(2);
+    if (s.github.falha) throw new Error("net::ERR_INTERNET_DISCONNECTED");
+    const assets = ["Instalar-Relogio-de-Ponto.exe", "relogio-de-ponto-linux.tar.gz"].map((name) => ({ name, digest: `sha256:${"0".repeat(64)}` }));
+    return { ok: true, status: 200, json: async () => ({ tag_name: s.github.tag, assets }) };
+  };
+  // No Linux o main.js reabriria o app para escolher a tela, se ela não vier na linha de comando.
+  const argv = [...process.argv];
+  if (process.platform === "linux") process.argv.push("--ozone-platform=x11");
   let pulo = 0; // quanto o relógio do PC foi mexido; os temporizadores não sentem
   let Falso; // o Date do mock.timers, sem o pulo
 
@@ -82,6 +101,7 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
           this.viva();
           if (inst.morta) return;
           if (canal === "estado") inst.estado = v;
+          if (canal === "atualizacao" && this.carregada) s.telas.push({ ...v, janela: this });
           if (canal === "pontos" && v.titulo !== "Verificando na Sólides…") s.baloes.push({ ...v, janela: this });
         };
         wc.setWindowOpenHandler = () => {};
@@ -94,9 +114,19 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
       viva() {
         if (this.destruida) throw new TypeError("Object has been destroyed");
       }
-      async loadFile() {
+      async loadFile(arquivo = "") {
         this.viva();
+        this.atualizador ||= this.o.title === "Atualizar o relógio" || arquivo.includes("atualizar");
         if (this.o.title === "Relógio de ponto") setImmediate(() => this.webContents.emit("did-finish-load"));
+        if (!this.atualizador) return;
+        // Como a tela de verdade: só recebe depois de carregada, e aí pede o estado atual.
+        await assentar(2);
+        if (this.destruida) return;
+        this.carregada = true;
+        const atual = await inst.pedidos["ler-atualizacao"]?.({ sender: this.webContents });
+        if (atual?.etapa) s.telas.push({ ...atual, janela: this });
+        this.emit("ready-to-show");
+        this.webContents.emit("did-finish-load");
       }
       async loadURL(url) {
         this.viva();
@@ -120,6 +150,11 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
       showInactive() { this.show(); }
       hide() { this.viva(); this.visivel = false; }
       setAlwaysOnTop() { this.viva(); }
+      removeMenu() { this.viva(); }
+      setMenu() { this.viva(); }
+      setMenuBarVisibility() { this.viva(); }
+      moveTop() { this.viva(); }
+      center() { this.viva(); }
       focus() { this.viva(); }
       reload() { this.viva(); }
       getBounds() { this.viva(); return { ...this.limites }; }
@@ -131,7 +166,7 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
     const caminhos = { appData: path.join(pasta, "appData") };
     return {
       app: {
-        isPackaged: false,
+        isPackaged: empacotado,
         commandLine: { appendSwitch() {} },
         disableHardwareAcceleration() {},
         getPath: (n) => caminhos[n] || pasta,
@@ -142,15 +177,18 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
         requestSingleInstanceLock: () => true,
         on() {},
         whenReady: () => Promise.resolve(),
-        relaunch() {}, quit() {}, exit() {},
+        relaunch() {}, quit: () => void s.saidas++, exit() {},
       },
       BrowserWindow: Janela,
       Menu: { buildFromTemplate: (t) => ((inst.itens = t), { popup() {} }) },
-      net: { fetch: async () => { throw new Error("teste tentou usar a rede"); } },
+      net: { fetch: (url) => (String(url).startsWith("https://api.github.com/") ? doGithub() : Promise.reject(new Error("teste tentou usar a rede"))) },
       Notification: class {
         constructor(o) { this.o = o; }
-        on() {}
-        show() { s.notificacoes.push({ title: this.o.title, body: this.o.body }); }
+        on(ev, f) { if (ev === "click") this.aoClicar = f; }
+        show() {
+          s.notificacoes.push({ title: this.o.title, body: this.o.body });
+          s.avisosClicaveis.push({ title: this.o.title, clicar: this.aoClicar });
+        }
       },
       ipcMain: Object.assign(inst.ipc, {
         handle: (c, f) => (inst.pedidos[c] = f),
@@ -213,7 +251,9 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
       if (doApp && /^(node:)?child_process$/.test(pedido)) {
         return { ...carregar.call(this, pedido, pai, ...resto), spawn: programa, exec: programa, execFile: programa };
       }
-      if (pai && Module._resolveFilename(pedido, pai) === BATER) return falsoBater;
+      const alvo = pai && Module._resolveFilename(pedido, pai);
+      if (alvo === BATER) return falsoBater;
+      if (alvo === INSTALAR) return falsoInstalar;
       return carregar.call(this, pedido, pai, ...resto);
     };
     for (const id of Object.keys(require.cache)) if (id === MAIN || id.startsWith(path.join(RAIZ, "src") + path.sep)) delete require.cache[id];
@@ -319,6 +359,33 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
     j.close();
     await assentar(50);
   };
+  const janelaDaTela = () => app.janelas.findLast((x) => x.atualizador && !x.fechando && !x.destruida);
+  // O que a tela de atualização mostra: o último estado que ela recebeu.
+  s.tela = () => {
+    const { janela, ...v } = s.telas.at(-1) || {};
+    return { ...v, aberta: !!janelaDaTela() };
+  };
+  s.fecharTela = async () => {
+    janelaDaTela()?.close();
+    await assentar(50);
+  };
+  // Botão da tela: relogio.atualizar(acao).
+  s.acao = async (acao) => {
+    const de = { sender: janelaDaTela()?.webContents };
+    for (const ouvinte of app.ipc.rawListeners("atualizar")) ouvinte.call(app.ipc, de, acao)?.then?.(null, falhou);
+    app.pedidos.atualizar?.(de, acao)?.then?.(null, falhou);
+    await assentar(50);
+  };
+  s.clicarAviso = async (titulo) => {
+    s.avisosClicaveis.findLast((a) => a.title === titulo)?.clicar?.()?.then?.(null, falhou);
+    await assentar(50);
+  };
+  s.clicarMenu = async (rotulo) => {
+    const item = (await s.menu()).find((i) => i.label === rotulo);
+    if (item && item.enabled !== false) item.click(item)?.then?.(null, falhou);
+    await assentar(50);
+    return item;
+  };
   s.reiniciar = async () => {
     const quando = Falso.now();
     app.morta = true;
@@ -329,6 +396,7 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
     if (app) app.morta = true;
     mock.timers.reset();
     Module._load = carregar;
+    process.argv.splice(0, process.argv.length, ...argv);
     fs.readFileSync = lerReal;
     performance.now = agoraReal;
     for (const [ev, antes] of ouvintes) {

@@ -29,3 +29,15 @@ cenario("I16 sessão vencida: depois do login bate 1 vez, com o motivo escolhido
   assert.deepEqual(motivos(s), [{ h: 720, motivo: "volto" }]);
   assert.equal(s.estado().estado, "pausa");
 });
+
+cenario("I40 login feito 4 min depois do clique: não bate e avisa", {}, async (s) => {
+  await s.ler();
+  s.solides.modo = "login";
+  await s.emoji();
+  assert.equal(s.logins, 1);
+  await s.passar(4 * 60000);
+  await s.login();
+  assert.equal(s.cliques, 0);
+  assert.equal(s.balao().titulo, "Ponto não registrado");
+  assert.equal(s.balao().aviso, "O login demorou. Clique no emoji para bater.");
+});

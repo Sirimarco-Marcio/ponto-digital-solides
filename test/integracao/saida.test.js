@@ -78,3 +78,11 @@ cenario("I22 abono da tarde não conta como ponto recente", com("12:00", aberto(
   await ponto(s, "almoco");
   assert.equal(s.cliques, 1);
 });
+
+cenario("I41 almoço 0 na configuração: \"Última saída foi\" sem \"Almoço\"", () => ({
+  ...com("16:00", ["08:00", "15:00", "TRABALHANDO"])(), config: { almoco: 0 },
+}), async (s) => {
+  await s.ler();
+  const sub = (await s.menu()).find((i) => i.label === "Última saída foi");
+  assert.deepEqual(sub.submenu.map((i) => i.label), ["Saí e volto hoje", "Fim do dia"]);
+});

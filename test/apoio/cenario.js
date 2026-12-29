@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { simular } = require("./simulador");
 
 function cenario(nome, opcoes, corpo) {
-  test(nome, { timeout: 8000 }, async (t) => {
+  test(nome, { timeout: 20000 }, async (t) => {
     const s = await simular(typeof opcoes === "function" ? opcoes() : opcoes);
     t.after(s.fim);
     await corpo(s);

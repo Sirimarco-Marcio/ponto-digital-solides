@@ -190,3 +190,32 @@ cenario("I36 dúvida de hoje aberta há mais de 10 min: o balão volta sozinho",
   assert.equal(titulos(s, antes).at(-1), "Não sei se registrou");
   assert.equal(s.cliques, 1);
 });
+
+cenario("I38 \"Não registrou\" com a janela da Sólides aberta: fecha a janela e libera o clique", {}, async (s) => {
+  let janela;
+  s.bater = async (o) => {
+    o.aoClicar();
+    janela = s.novaJanela();
+    return { tipo: "precisa-janela", msg: "", clicou: true, janela };
+  };
+  await s.ler();
+  await s.emoji();
+  await s.passar(1100);
+  await s.emoji(); // com a dúvida de hoje, o clique mostra o balão dela
+  assert.equal(s.balao().titulo, "Não sei se registrou");
+  await s.escolher("nao");
+  assert.equal(janela.isDestroyed(), true, "janela da Sólides continua aberta");
+  s.bater = null;
+  await s.emoji();
+  assert.equal(s.cliques, 2);
+});
+
+cenario("I39 \"Não registrou\" numa dúvida de ontem: manda pedir a correção", () => ({
+  arquivos: { "pontos-locais.json": { "2026-12-28": [{ h: 1082, viu: [], incerto: "A Sólides não respondeu a tempo." }] } },
+  solides: { dias: { "2026-12-28": [] } },
+}), async (s) => {
+  await s.ler();
+  await s.escolher("nao");
+  assert.equal(s.balao().aviso, "Se faltou esse ponto, peça a correção à sua empresa.");
+  assert.deepEqual(guardados(s), []);
+});

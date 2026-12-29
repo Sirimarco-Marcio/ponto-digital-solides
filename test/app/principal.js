@@ -1,5 +1,5 @@
 // Electron de verdade com uma Sólides de mentira. Nenhum endereço real é alcançado.
-const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, safeStorage, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, net, safeStorage, session, shell } = require("electron");
 
 // Erro aqui nunca abre janela na tela de quem roda: imprime e sai.
 const morrer = (e) => {
@@ -58,6 +58,7 @@ const hoje = () => dataDe(new Date());
 let menu = [];
 Notification.prototype.show = () => {};
 shell.openExternal = async () => {};
+net.fetch = async () => { throw new Error("sem rede no teste"); }; // a procura de versão falha sem sair do computador
 
 const falsa = criar();
 const naRede = []; // pedidos a qualquer lugar que não seja a Sólides falsa
@@ -191,6 +192,28 @@ const emoji = () => texto("timer", "#ponto");
 const rotulo = () => texto("timer", "#rotulo");
 const rodape = () => texto("timer", "#rodape");
 const titulo = () => texto("pontos", "#titulo");
+// Manda um estado para a tela de atualização (ou só olha o que ela já mostra) e confere o que dá para ver.
+async function mostra(nome, estado, { titulo, textos, botoes, barra = null }) {
+  if (estado) janela("atualizar").webContents.send("atualizacao", estado);
+  const olhar = () => js("atualizar", `(() => {
+    const visivel = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+    const todos = [...document.body.querySelectorAll("*")].filter(visivel);
+    const barra = todos.find((e) => e.tagName === "PROGRESS");
+    return {
+      texto: document.body.innerText.replace(/\\s+/g, " "),
+      botoes: todos.filter((e) => e.tagName === "BUTTON").map((e) => e.textContent.trim()),
+      barra: barra && barra.hasAttribute("value") ? barra.value : null,
+      fora: todos.filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5;
+      }).map((e) => e.tagName + " " + e.textContent.trim().slice(0, 30)),
+    };
+  })()`);
+  await ate(async () => (await olhar())?.texto.includes(titulo), `${nome}: título "${titulo}"`, 5000);
+  const visto = await olhar();
+  for (const t of textos) assert.ok(visto.texto.includes(t), `${nome}: falta "${t}" em "${visto.texto}"`);
+  assert.deepEqual({ botoes: visto.botoes, barra: visto.barra, fora: visto.fora }, { botoes, barra, fora: [] }, nome);
+}
 // Outro dia, para um caso não herdar os pontos do anterior.
 async function novoDia(quando, pontos) {
   irPara(quando);
@@ -296,6 +319,28 @@ async function rodar() {
     await ate(async () => !(await rodape()).startsWith("Confirme"), "o rodapé limpar", 5000);
     await esperar(1500);
     assert.equal(falsa.envios.length, 1, "envios");
+  });
+
+  await caso("A21", "tela de atualização: textos, barra e botões dentro da janela", async () => {
+    ipcMain.emit("menu");
+    menu.find((i) => i.label === "Procurar atualização").click();
+    await ate(() => janela("atualizar"), "a janela de atualização", 5000);
+    await mostra("sem internet", null, { titulo: "Não consegui atualizar", textos: ["Confira a internet e tente de novo."], botoes: ["Tentar de novo"] });
+    const versoes = { versao: "1.2.2", atual: "1.2.1" };
+    await mostra("disponivel", { etapa: "disponivel", ...versoes }, {
+      titulo: "Versão 1.2.2 disponível",
+      textos: ["Você usa a 1.2.1. Seus dados e pontos continuam."],
+      botoes: ["Atualizar agora", "Depois"],
+    });
+    await mostra("baixando", { etapa: "baixando", ...versoes, porcento: 45 }, {
+      titulo: "Baixando a versão 1.2.2", textos: ["45%"], botoes: [], barra: 45,
+    });
+    await mostra("erro no download", { etapa: "erro", ...versoes, erro: "o download parou" }, {
+      titulo: "Não consegui atualizar",
+      textos: ["O relógio continua funcionando.", "o download parou"],
+      botoes: ["Tentar de novo", "Baixar pelo navegador"],
+    });
+    janela("atualizar").close();
   });
 
   await daPagina("A19");

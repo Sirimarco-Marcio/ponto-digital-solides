@@ -37,3 +37,18 @@ cenario("I5 trava: histórico 503 sem leitura hoje, o 1º clique lê e o 2º bat
   await s.emoji();
   assert.equal(s.cliques, 1);
 });
+
+cenario("I37 👆 e o histórico voltou com a chegada batida no celular: não bate, depois pergunta a saída", { solides: { modo: "503" } }, async (s) => {
+  await s.emoji();
+  await s.passar(1100);
+  s.solides.modo = "ok";
+  s.solides.dias["2026-12-29"] = [["07:30", "", "TRABALHANDO"]];
+  await s.emoji();
+  assert.equal(s.cliques, 0);
+  assert.equal(s.balao().titulo, "Ponto não registrado");
+  assert.equal(s.balao().aviso, "O histórico da Sólides voltou. Confira os pontos e clique de novo.");
+  await s.passar(1100);
+  await s.emoji();
+  assert.equal(s.balao().titulo, "Que saída é esta?");
+  assert.equal(s.cliques, 0);
+});
