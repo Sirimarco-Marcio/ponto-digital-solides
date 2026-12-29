@@ -112,6 +112,9 @@ async function caso(id, nome, corpo) {
   } catch (e) {
     falhas.push(id);
     console.log(`FALHOU ${id} ${nome}: ${e.message.replace(/\s+/g, " ")}`);
+    const [emoji, rodape] = [await texto("timer", "#ponto"), await texto("timer", "#rodape")];
+    const botao = await js("timer", "document.querySelector('#ponto')?.className + ' ' + document.querySelector('#ponto')?.disabled");
+    console.log(`  na tela: ${JSON.stringify({ emoji, botao, rodape, balao: await texto("pontos", "#titulo"), envios: falsa.envios.length })}`);
   } finally {
     clearTimeout(limite);
   }
@@ -226,6 +229,7 @@ async function novoDia(quando, pontos) {
 // Clica no corpo do relógio e espera a leitura e a trava de 1 s.
 async function ler() {
   await clicar("timer", "#textos");
+  await ate(async () => (await emoji()) !== "⏰", "a leitura terminar"); // um balão do caso anterior ainda pode estar aberto
   await ate(async () => (await titulo()) !== null && (await titulo()) !== "Verificando na Sólides…", "o balão da leitura");
   await esperar(1500);
 }
