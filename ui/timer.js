@@ -35,7 +35,7 @@ relogio.aoMudar((e) => {
     : "nunca";
   el("rotulo").textContent = rotulo;
   el("tempo").textContent = tempo;
-  el("rodape").textContent = e.baixando != null ? `Atualizando… ${e.baixando}%` : e.batendo ? "Batendo ponto…" : e.lendo ? "Lendo…" : e.duvida ? `Confirme o ponto ${e.duvida}` : e.precisaLogin ? "Clique para entrar" : e.erro ? e.foraDoAr : e.empresa ? e.empresa : !e.lidoEm ? "Ainda não leu" : e.lidoHoje ? `Lido às ${lido}` : `Lido em ${lido}`;
+  el("rodape").textContent = e.baixando != null ? `Atualizando… ${e.baixando}%` : e.batendo ? "Batendo ponto…" : e.lendo ? "Lendo…" : e.duvida ? `Confirme ${e.duvida.includes("/") ? "" : "o ponto "}${e.duvida}` : e.precisaLogin ? "Clique para entrar" : e.erro ? e.foraDoAr : e.empresa ? e.empresa : !e.lidoEm ? "Ainda não leu" : e.lidoHoje ? `Lido às ${lido}` : `Lido em ${lido}`;
   el("textos").title = e.empresa ? `${e.empresa}\nPontos anotados só neste computador` : `Última leitura: ${lido}${e.erro ? `\n${e.erro}` : ""}`;
   el("caixa").className = e.precisaLogin || e.erro || e.duvida ? "alerta" : "";
 

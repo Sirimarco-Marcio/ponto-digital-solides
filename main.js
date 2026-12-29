@@ -36,7 +36,8 @@ if (LINUX) app.disableHardwareAcceleration(); // desnecessária aqui, e derruba 
 // Dados fora da pasta do programa: cada usuário do Windows tem os seus, e reinstalar não apaga.
 app.setPath("userData", process.env.RELOGIO_DADOS || path.join(app.getPath("appData"), "relogio-ponto"));
 const arqTxt = () => path.join(app.getPath("userData"), manual() ? "pontos-manual.txt" : "pontos.txt");
-app.setAppUserModelId("relogio-ponto"); // o mesmo do instalador: o Windows exige para notificar
+// O mesmo do instalador: o Windows exige para notificar. Rodando do código é outro, para não criar um atalho por cima do instalado.
+app.setAppUserModelId(app.isPackaged ? "relogio-ponto" : "relogio-ponto-dev");
 if (prepararTela(app)) return; // reabre com X11 ou Wayland
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
@@ -641,9 +642,10 @@ function entrar() {
       }
       await salvarSessao();
     }
-    const pedido = aposLogin && performance.now() - aposLogin.desde < 3 * 60000 ? aposLogin : null;
+    const pedido = aposLogin; // o login foi pedido por um clique no emoji
     j.close();
-    if (pedido) baterPonto(pedido); // o login foi pedido por um clique no emoji
+    if (pedido && performance.now() - pedido.desde >= 3 * 60000) naoRegistrado("O login demorou. Clique no emoji para bater.");
+    else if (pedido) baterPonto(pedido);
     else verPontos({ reler: false, foraDoAr: !leu });
   });
   janelaLogin.on("closed", () => {
@@ -710,9 +712,12 @@ function anotarPonto(pedido) {
   const h = Math.floor(minutosAgora());
   const dias = bater(livro[e.id]?.dias || [], hoje(), h, cfgDa(e));
   if (!dias) return naoAnotado("Você acabou de bater. Espere 1 minuto para bater outro.");
-  if (pedido.motivo) mudarMotivo(hoje(), h, pedido.motivo);
   escolha = { data: hoje(), id: e.id }; // continua nela depois da saída
   if (!gravarManual(e, dias)) return naoAnotado("Não consegui gravar. Nada foi anotado.");
+  if (pedido.motivo) {
+    mudarMotivo(hoje(), h, pedido.motivo);
+    enviar();
+  }
   return verPontos({ titulo: `Ponto anotado${maisDeUma() ? `: ${e.nome}` : ""}` });
 }
 
@@ -741,6 +746,8 @@ async function baterPonto(pedido) {
     const duvida = abertas().find((d) => d.data === hoje());
     if (duvida) return mostrarDuvida(duvida);
     if (mudou(pedido)) return naoRegistrado(MUDARAM);
+    // Clicou sem ver os pontos, mas eles voltaram: pode ser outro tipo de ponto, então a pessoa olha antes.
+    if (pedido.esperado === null && leu) return naoRegistrado("O histórico da Sólides voltou. Confira os pontos e clique de novo.");
     const agora = minutosAgora();
     if (horas(diaDeHoje()).some((h) => Math.abs(agora - h) < TRAVA / 60000) || Math.abs(agoraData() - ultimoEnvio) < TRAVA)
       return naoRegistrado("Você acabou de bater. Espere 5 min para bater outro.");
@@ -768,6 +775,7 @@ async function baterPonto(pedido) {
     if (r.tipo === "precisa-janela") {
       if (ponto) duvidar(ponto, "Faltou terminar na janela da Sólides.");
       const alvo = ponto;
+      pendente = { ponto, janela: r.janela };
       const conferirDepois = () => timer.isDestroyed() || conferir(() => aberta(alvo));
       if (r.janela.isDestroyed()) setImmediate(conferirDepois);
       else r.janela.on("closed", conferirDepois);
@@ -796,6 +804,7 @@ async function baterPonto(pedido) {
 }
 
 // ---------- dúvida ----------
+let pendente = null; // janela da Sólides onde a pessoa ficou de terminar um ponto
 let conferencia = null;
 let duvidaDesde = null;
 
@@ -837,8 +846,10 @@ function responderDuvida(d, id) {
   }
   retirar(d);
   ultimoEnvio = -Infinity;
+  // Terminado ali depois do "Não registrou", o ponto sairia em dobro com o próximo clique.
+  if (mesmoPonto(pendente?.ponto)(d) && !pendente.janela.isDestroyed()) pendente.janela.destroy();
   enviar();
-  return naoRegistrado("Clique no emoji para bater de novo.");
+  return naoRegistrado(d.data === hoje() ? "Clique no emoji para bater de novo." : "Se faltou esse ponto, peça a correção à sua empresa.");
 }
 
 async function mostrarDuvida(d, j = novoBalao()) {
@@ -849,7 +860,7 @@ async function mostrarDuvida(d, j = novoBalao()) {
   mostrar(j, {
     titulo: "Não sei se registrou",
     linhas: resumoDoDia(diaDeHoje(), minutosAgora(), cfgConta()),
-    aviso: [`Ponto das ${quando(atual)}:`, msg, "Estou conferindo na Sólides."].filter(Boolean).join(" "),
+    aviso: [`Ponto das ${quando(atual)}:`, msg, estado.precisaLogin ? "Entre na Sólides para eu conferir." : "Estou conferindo na Sólides."].filter(Boolean).join(" "),
     botoes: [{ id: "registrou", texto: "Registrou" }, { id: "nao", texto: "Não registrou" }, { id: "abrir", texto: "Ver na Sólides" }],
   }, 60000, (id) => responderDuvida(atual, id));
 }
@@ -1002,7 +1013,9 @@ function menuUltimaSaida() {
   const ultimo = diaDeHoje()?.pontos.filter(deTrabalho).at(-1);
   if (ultimo?.saida == null) return [];
   const data = hoje();
-  const submenu = [["almoco", "Almoço"], ["volto", "Saí e volto hoje"], ["fim", "Fim do dia"]].map(([id, label]) => ({
+  const opcoes = [["almoco", "Almoço"], ["volto", "Saí e volto hoje"], ["fim", "Fim do dia"]]
+    .filter(([id]) => id !== "almoco" || cfgConta().almoco);
+  const submenu = opcoes.map(([id, label]) => ({
     label, type: "checkbox", checked: ultimo.motivo === id,
     click: (item) => {
       mudarMotivo(data, ultimo.saida, item.checked ? id : null);
