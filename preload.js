@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("relogio", {
   aoVerPontos: (fn) => ipcRenderer.on("pontos", (_, p) => fn(p)),
   tamanhoPontos: (altura) => ipcRenderer.send("tamanho-pontos", altura),
   fecharPontos: () => ipcRenderer.send("fechar-pontos"),
+  escolher: (id) => ipcRenderer.send("escolher", id),
   menu: () => ipcRenderer.send("menu"),
   lerDia: (dia) => ipcRenderer.invoke("ler-dia", dia),
   lerHistorico: (mes) => ipcRenderer.invoke("ler-historico", mes),

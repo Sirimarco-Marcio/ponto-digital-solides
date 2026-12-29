@@ -5,7 +5,7 @@ const linha = (classe, a, b) => {
   d.append(Object.assign(document.createElement("span"), { textContent: a }), Object.assign(document.createElement("b"), { textContent: b }));
   return d;
 };
-relogio.aoVerPontos(({ titulo, linhas, colunas = [], extra, aviso }) => {
+relogio.aoVerPontos(({ titulo, linhas, colunas = [], extra, aviso, botoes = [] }) => {
   el("titulo").textContent = titulo;
   el("lista").replaceChildren(...linhas.map((l) => linha(l.classe, l.texto, l.tempo)));
   el("saldos").replaceChildren(...colunas.map((c) => {
@@ -16,6 +16,9 @@ relogio.aoVerPontos(({ titulo, linhas, colunas = [], extra, aviso }) => {
   }));
   el("extra").textContent = extra || "";
   el("aviso").textContent = aviso || "";
+  el("botoes").replaceChildren(...botoes.map((b) => Object.assign(document.createElement("button"), {
+    textContent: b.texto, className: b.destaque ? "destaque" : "", onclick: () => relogio.escolher(b.id),
+  })));
   relogio.tamanhoPontos(Math.ceil(el("balao").getBoundingClientRect().height));
 });
-document.addEventListener("click", () => relogio.fecharPontos());
+document.addEventListener("click", (ev) => ev.target.closest("button") || relogio.fecharPontos());

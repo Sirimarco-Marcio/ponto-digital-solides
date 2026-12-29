@@ -21,7 +21,12 @@
   .extra b { color: #6ee7a0; }
   #aviso { color: #fbbf5a; font-size: 12px; line-height: 16px; }
   #aviso:not(:empty) { margin-top: 6px; }
+  #botoes { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  #botoes:empty { display: none; }
+  button { padding: 5px 8px; border: 0; border-radius: 8px; background: #2d2d35; color: inherit; font: 13px/20px "Segoe UI", "Segoe UI Emoji", sans-serif; cursor: pointer; }
+  button:hover { background: #42424d; }
+  button.destaque { background: #4a4a5c; font-weight: 600; }
 </style>
-<div id="balao" role="status"><h1 id="titulo">Verificando os pontos…</h1><div id="lista"></div><div id="saldos"></div><p id="extra"></p><p id="aviso"></p></div>
+<div id="balao" role="status"><h1 id="titulo">Verificando os pontos…</h1><div id="lista"></div><div id="saldos"></div><p id="extra"></p><p id="aviso"></p><div id="botoes"></div></div>
 <script src="pontos.js"></script>
 </html>
