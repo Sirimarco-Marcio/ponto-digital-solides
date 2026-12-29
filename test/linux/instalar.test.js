@@ -82,6 +82,13 @@ test("L3 resgata o que a 1.2.0 deixou em .antiga", so, (t) => {
   assert.deepEqual(arvore(c.pasta), { ...programa("1.2.1"), ...alheios });
   assert.equal(fs.existsSync(antiga), false);
 });
+test("L6 desfazer incompleto: ao abrir, o arquivo que faltou volta de .relogio-antiga", so, (t) => {
+  const c = cenario(t, programa("1.2.0"));
+  fs.rmSync(path.join(c.pasta, "versao.txt"));
+  escrever(path.join(c.pasta, ".relogio-antiga"), { "versao.txt": "1.2.0", [EXE]: "outra" });
+  limparSobras(c.baixados, c.executavel);
+  assert.deepEqual(arvore(c.pasta), programa("1.2.0"));
+});
 // limparSobras não pode apagar depois, por fora: confere na hora e um pouco depois.
 async function naoMexe(t, outra) {
   const c = cenario(t, programa("1.2.1"));
