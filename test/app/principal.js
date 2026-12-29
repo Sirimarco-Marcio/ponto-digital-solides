@@ -332,6 +332,39 @@ async function rodar() {
     assert.equal(cabe, true, "a dica passa da borda");
   });
 
+  const doSite = () => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().startsWith(`${SITE}/Tangerino/pages/LoginPage`));
+  const faixa = () => doSite()?.webContents.executeJavaScript("document.getElementById('aviso-do-relogio')?.textContent ?? null").catch(() => null);
+  const vencer = async (login) => {
+    Object.assign(falsa, { login, entradas: [], foraDoAr: false });
+    await clicar("timer", "#textos");
+    await ate(async () => (await faixa())?.startsWith(login.captcha ? "Confira" : "Só para conectar"), "a faixa na tela de login", 8000);
+  };
+
+  await caso("A23", "sessão vencida: entra sozinho com um clique, lê e fecha a janela", async () => {
+    await vencer({});
+    await ate(() => falsa.entradas.length, "o clique em Acessar", 8000);
+    await ate(async () => !doSite() && (await titulo()) === "Pontos de hoje", "ler e fechar", 10000);
+    assert.equal(falsa.entradas.length, 1);
+    assert.ok(falsa.entradas[0].codigo && falsa.entradas[0].pin, "código e PIN preenchidos");
+    assert.equal(BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.webContents.getURL().startsWith(SITE)), false, "janela da Sólides aberta");
+  });
+
+  await caso("A24", "PIN recusado: não clica de novo e passa a vez para a pessoa", async () => {
+    await vencer({ recusa: true });
+    await ate(async () => (await faixa())?.startsWith("Confira"), "a faixa passar a vez", 8000);
+    await esperar(2000);
+    assert.equal(falsa.entradas.length, 1);
+    doSite().close();
+  });
+
+  await caso("A25", "reCAPTCHA na tela: não clica, quem responde é a pessoa", async () => {
+    await vencer({ captcha: true });
+    await esperar(2000);
+    assert.equal(falsa.entradas.length, 0);
+    doSite().close();
+    falsa.login = null;
+  });
+
   // Por último entre os da tela: o envio sem resposta deixa o relógio ocupado até desistir.
   await caso("A15", "dúvida na tela: \"Não registrou\" limpa o rodapé", async () => {
     await novoDia("2027-01-06T09:00:00");

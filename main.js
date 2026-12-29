@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { lerPagina } = require("./src/ler-pagina");
 const { calcularDia, proximoPonto, opcoesDeSaida, hhmm } = require("./src/calculo");
-const { scriptPreencher } = require("./src/preencher");
+const { scriptPreencher, scriptEntrar, scriptFaixa } = require("./src/preencher");
 const { baterPonto: registrarNaSolides } = require("./src/bater");
 const { resumoDoDia, saldos } = require("./src/resumo");
 const { faseDoDia, avisoCruzado } = require("./src/fases");
@@ -643,12 +643,24 @@ function abrirSite(url, tamanho, aoCarregar) {
   return j;
 }
 
+const CONECTANDO = "Só para conectar o relógio à Sólides. A janela fecha sozinha, e você não precisa entrar de novo enquanto a sessão valer.";
+const SUA_VEZ = "Confira os dados e clique em Acessar. Depois a janela fecha sozinha.";
 function entrar() {
   if (!lerSegredo("conta.bin")) return abrirConta();
   if (janelaLogin) return janelaLogin.focus();
-  // O clique em "Acessar" é da pessoa: a página tem reCAPTCHA.
-  janelaLogin = abrirSite(URL_LOGIN, { width: 480, height: 720 }, async (tela, j) => {
-    if (tela === "login") return;
+  let clicou = false; // uma tentativa por janela: PIN errado repetido bloquearia a conta
+  let faixa = CONECTANDO;
+  const mostrarFaixa = (texto) => {
+    faixa = texto;
+    if (!janela.isDestroyed()) janela.webContents.executeJavaScript(scriptFaixa(faixa)).catch(() => {});
+  };
+  const janela = (janelaLogin = abrirSite(URL_LOGIN, { width: 480, height: 720 }, async (tela, j) => {
+    if (tela === "login") {
+      const r = clicou ? "pessoa" : await j.webContents.executeJavaScript(scriptEntrar).catch(() => "");
+      if (r === "clicou") clicou = true;
+      return mostrarFaixa(r === "pessoa" ? SUA_VEZ : faixa);
+    }
+    j.hide(); // entrou: o resto é só leitura
     anotarSessao("login feito");
     ultimoLogin = performance.now();
     const leu = await atualizar();
@@ -667,8 +679,10 @@ function entrar() {
     if (pedido && performance.now() - pedido.desde >= 3 * 60000) naoRegistrado("O login demorou. Clique no emoji para bater.");
     else if (pedido) baterPonto(pedido);
     else verPontos({ reler: false, foraDoAr: !leu });
-  });
-  janelaLogin.on("closed", () => {
+  }));
+  janela.webContents.on("dom-ready", () => mostrarFaixa(faixa));
+  setTimeout(() => !janela.isDestroyed() && !janela.atendida && mostrarFaixa(SUA_VEZ), 12000);
+  janela.on("closed", () => {
     janelaLogin = null;
     aposLogin = null;
   });

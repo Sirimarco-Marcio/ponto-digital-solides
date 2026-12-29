@@ -28,6 +28,19 @@ function registrar(dias, data, hora) {
 
 const LOGIN = `<!doctype html><meta charset="utf-8"><form><input name="loginForm:codigoEmpregador"><input name="pin" type="password"></form>`;
 
+// O login como na Sólides: abre na aba do empregador, e a do colaborador é outra página. O reCAPTCHA vem escondido.
+const telaDeLogin = (aba, l) => `<!doctype html><meta charset="utf-8"><title>Sólides</title>
+<style>.disabled-element { display: none !important; }</style>
+<a href="/Tangerino/pages/LoginPage?aba=loginForm:loginFuncionario">Colaborador</a>
+<form onsubmit="return false">${aba ? '<input name="loginForm:codigoEmpregador"><input name="loginForm:pin" type="password">' : '<input name="login"><input name="password" type="password">'}
+<div id="captcha" class="${l.captcha ? "" : "disabled-element"}" style="height:78px">Não sou um robô</div>
+<input type="submit" name="btnLogin" value="Acessar"></form>
+<script>document.querySelector('[name=btnLogin]').onclick = async () => {
+  const campo = (n) => document.querySelector('[name="' + n + '"]')?.value || "";
+  const r = await fetch("/Tangerino/entrar?codigo=" + campo("loginForm:codigoEmpregador") + "&pin=" + campo("loginForm:pin"));
+  location.href = r.ok ? "/Tangerino/" : "/Tangerino/pages/LoginPage?aba=loginForm:loginFuncionario";
+};</script>`;
+
 const telaDeDentro = `<!doctype html><meta charset="utf-8"><a href="/logout">sair</a>
 <iframe src="/Tangerino/baterPonto/" style="width:600px;height:400px"></iframe>`;
 
@@ -68,6 +81,8 @@ function criar() {
     dias: {},
     cenario: {},
     foraDoAr: false, // a página de horas responde 503
+    login: null, // { captcha, recusa }: sessão vencida, até alguém entrar
+    entradas: [], // cada clique em Acessar
     envios: [], // corpo de cada envio feito pelo clique em Registrar
     fora: [], // pedidos a outro endereço
     desconhecidos: [],
@@ -84,8 +99,14 @@ function criar() {
     const c = falsa.cenario;
     const resposta = ({ status, corpo }) => new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
     switch (url.pathname) {
-      case "/Tangerino/pages/LoginPage": return html(LOGIN);
+      case "/Tangerino/pages/LoginPage": return html(falsa.login ? telaDeLogin(url.search.includes("loginFuncionario"), falsa.login) : LOGIN);
+      case "/Tangerino/entrar":
+        falsa.entradas.push(Object.fromEntries(url.searchParams));
+        if (falsa.login?.recusa) return new Response("", { status: 401 });
+        falsa.login = null;
+        return html("");
       case "/Tangerino/pages/apropriacao-horas":
+        if (falsa.login) return html(LOGIN);
         return falsa.foraDoAr ? new Response("", { status: 503 }) : html(pagina(falsa.dias, dataDe(new Date())));
       case "/Tangerino/baterPonto/outro": return resposta({ status: 200, corpo: {} });
       case "/Tangerino/": return html(c.deslogado ? LOGIN : telaDeDentro);

@@ -55,10 +55,10 @@ Para iniciar junto com o computador, marque a opção em **Configurações…** 
 Não usa a Sólides? Clique em **Não uso a Sólides** na primeira tela e vá para [Modo manual](#modo-manual-pj).
 
 1. O relógio abre pedindo o **código do empregador** e o **PIN**, os mesmos que você usa na Sólides.
-2. A página da Sólides abre com os dados preenchidos. Clique em **Acessar**.
+2. A página da Sólides abre, o relógio preenche e entra sozinho, e a janela fecha. Se a Sólides pedir uma confirmação ou recusar os dados, a janela fica aberta para você terminar.
 3. Pronto. O relógio passa a mostrar o seu dia.
 
-Quando a sessão da Sólides vencer, aparece "Clique para entrar". É só clicar e repetir o passo 2.
+Enquanto a sessão da Sólides valer, não precisa entrar de novo. Quando ela vencer, aparece "Clique para entrar": é só clicar.
 
 ## Usar
 
