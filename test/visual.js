@@ -2,7 +2,7 @@
 // Uso: RELOGIO_TESTE=<arquivo.png> RELOGIO_DADOS=<pasta vazia> electron .
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const min = (t) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null);
 
@@ -33,13 +33,18 @@ const SECOES = [
   ["Se ficar depois da hora: piora até 30 min de extra", [
     ["17:05", tarde, "17:05"], ["17:15", tarde, "17:15"], ["17:30", tarde, "17:30"],
   ]],
-  ["Foi embora: botão bloqueado até o dia seguinte", [
+  ["Saiu no meio da tarde e volta hoje", [
+    ["15:00 · Batendo a saída", tarde, "15:00", BATENDO], ["15:40 · Fora desde as 15:00", ["08:00-12:00", "13:00-15:00"], "15:40", { motivos: [{ h: 900, motivo: "volto" }] }],
+    ["16:35 · Voltou: a saída muda", ["08:00-12:00", "13:00-15:00", "16:30-"], "16:35", { motivos: [{ h: 900, motivo: "volto" }] }],
+  ]],
+  ["Foi embora: dia fechado, o clique pergunta se voltou", [
     ["Batendo a saída", tarde, "17:00", BATENDO], ["Saiu na hora", ["08:00-12:00", "13:00-17:00"], "17:10"], ["Fez 16 min de extra", ["08:00-12:00", "13:00-17:16"], "17:20"],
     ["Ficou devendo 25 min", ["08:00-12:00", "13:00-16:35"], "17:00"],
   ]],
   ["Pode acontecer a qualquer hora", [
     ["Lendo os pontos", tarde, "15:00", { lendo: true }], ["Sessão venceu: clique para entrar", tarde, "15:00", { precisaLogin: true }],
-    ["Falha ao ler", tarde, "15:00", { erro: "sem conexão" }], ["Fim de semana ou feriado", [], "10:00", { previsto: 0 }],
+    ["Falha ao ler", tarde, "15:00", { erro: "sem conexão" }], ["Fora do ar e sem leitura hoje: bate sem ver", [], "08:00", { lidoEm: null, erro: "Sólides respondeu 503" }],
+    ["Sem confirmação da Sólides", manha, "12:05", { incerto: 720 }], ["Fim de semana ou feriado", [], "10:00", { previsto: 0 }],
   ]],
   ["Escondido na lateral, ao longo do dia", [
     ["08:30", manha, "08:30", { lateral: true }], ["12:00", manha, "12:00", { lateral: true }], ["12:50 (almoço)", almoco, "12:50", { lateral: true }],
@@ -47,7 +52,7 @@ const SECOES = [
   ]],
 ];
 
-module.exports = async ({ timer, estado, hoje, tique, mudarLateral, verPontos, janelaPontos, hora }) => {
+module.exports = async ({ timer, estado, hoje, tique, mudarLateral, verPontos, janelaPontos, hora, memoria }) => {
   const foto = async (w) => {
     const img = await w.webContents.capturePage();
     const [largura] = w.getContentSize();
@@ -63,10 +68,12 @@ module.exports = async ({ timer, estado, hoje, tique, mudarLateral, verPontos, j
     html += `<h2>${titulo}</h2><section>`;
     for (const [legenda, faixas, h, op = {}] of casos) {
       Object.assign(estado, { dias: [], lidoEm: Date.now(), lendo: false, batendo: false, precisaLogin: false, erro: null });
+      memoria({ locais: {}, motivos: {} });
       tique(); // zera a fase anterior
-      const { aviso, lateral = false, previsto, ...resto } = op;
+      const { aviso, lateral = false, previsto, motivos, incerto, ...resto } = op;
       mudarLateral(lateral);
       Object.assign(estado, { dias: dia(faixas, previsto) }, resto);
+      memoria({ locais: incerto ? { [hoje()]: [{ h: incerto, viu: [480], incerto: "A Sólides não respondeu a tempo." }] } : {}, motivos: motivos ? { [hoje()]: motivos } : {} });
       if (aviso) { hora(min(h) - 0.05); tique(); }
       hora(min(h) + (aviso ? 0.02 : 0));
       tique();
@@ -77,12 +84,22 @@ module.exports = async ({ timer, estado, hoje, tique, mudarLateral, verPontos, j
     html += "</section>";
   }
   mudarLateral(false);
-  Object.assign(estado, { dias: dia(tarde), lendo: false, erro: null });
+  memoria({ locais: {}, motivos: {} });
+  Object.assign(estado, { dias: dia(tarde), lidoEm: Date.now(), lendo: false, erro: null });
   estado.dias.unshift({ data: "2026-12-24", marca: "FALTA", previsto: 480, saldo: -480, pontos: [] });
   hora(min("17:12"));
   await verPontos({ reler: false });
   await esperar(600);
   html += `<h2>Notificação ao clicar no relógio (some em 10 s)</h2><section>${figura(await foto(janelaPontos()), `<b>${++n}.</b> Pontos de hoje e saldos`)}</section>`;
+
+  // Só abre a pergunta: ninguém responde, então nada é batido.
+  ipcMain.emit("bater-ponto", {});
+  await esperar(600);
+  html += `<h2>Perguntas</h2><section>${figura(await foto(janelaPontos()), `<b>${++n}.</b> Ao bater uma saída`)}`;
+  memoria({ locais: { [hoje()]: [{ h: 1025, viu: [480, 720, 780], incerto: "A Sólides não respondeu a tempo." }] }, motivos: {} });
+  await verPontos({ reler: false });
+  await esperar(600);
+  html += `${figura(await foto(janelaPontos()), `<b>${++n}.</b> Quando a Sólides não confirma`)}</section>`;
 
   // offscreen: a janela pode ser mais alta que o monitor
   const w = new BrowserWindow({ width: 980, height: 800, show: false, webPreferences: { offscreen: true } });
