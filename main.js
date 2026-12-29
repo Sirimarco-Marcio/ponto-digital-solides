@@ -213,7 +213,25 @@ let leitura = null; // quem pedir durante uma leitura espera a mesma
 const atualizar = () => (manual() ? Promise.resolve(true) : (leitura ??= lerSolides().finally(() => (leitura = null))));
 
 // Página de login de verdade. Uma página de erro pode ter link para o login, e isso não é sessão vencida.
-const ehLogin = (html, url) => /LoginPage/.test(url) || /name="[^"]*codigoEmpregador"/.test(html);
+const ehLogin = (html, url) => /LoginPage/.test(url) || /name="(btnLogin|[^"]*codigoEmpregador)"/.test(html);
+
+// Vai para o diário: diz se era manutenção, erro ou outra tela.
+const tituloDaPagina = (html) => (/<title[^>]*>([^<]*)/i.exec(html)?.[1] || "").replace(/\s+/g, " ").trim().slice(0, 80) || "sem título";
+
+// Página sem os pontos pode ser defeito da Sólides ou sessão vencida: a entrada do site diz qual dos dois.
+let ultimoLogin = -Infinity;
+async function sessaoVencida() {
+  try {
+    const r = await ses.fetch(`${SITE}/Tangerino/`, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return false;
+    const html = await r.text();
+    if (ehLogin(html, r.url)) return true;
+    // Nem login nem o "Sair" de quem está dentro: na dúvida pede para entrar, a não ser que a pessoa tenha acabado de fazer isso.
+    return !/href="[^"]*logout/i.test(html) && performance.now() - ultimoLogin > 3600000;
+  } catch {
+    return false;
+  }
+}
 
 async function lerSolides() {
   estado.lendo = true;
@@ -227,8 +245,9 @@ async function lerSolides() {
     const html = await r.text();
     const dias = lerPagina(html);
     if (!dias) {
-      if (!ehLogin(html, r.url)) throw new Error("a página de pontos abriu sem os pontos");
-      if (!estado.precisaLogin) anotarSessao("sessao expirada ou sem login");
+      const pagina = ehLogin(html, r.url) ? "" : tituloDaPagina(html);
+      if (pagina && !(await sessaoVencida())) throw Object.assign(new Error("a página de pontos abriu sem os pontos"), { pagina });
+      if (!estado.precisaLogin) anotarSessao(`sessao expirada ou sem login${pagina ? ` (página "${pagina}")` : ""}`);
       estado.precisaLogin = true;
       estado.erro = null;
       return false;
@@ -246,7 +265,7 @@ async function lerSolides() {
     return true;
   } catch (e) {
     falhaNaLeitura(e.message);
-    anotarSessao(`erro: ${e.message}`);
+    anotarSessao(`erro: ${e.message}${e.pagina ? ` (página "${e.pagina}")` : ""}`);
     return false;
   } finally {
     estado.lendo = false;
@@ -631,6 +650,7 @@ function entrar() {
   janelaLogin = abrirSite(URL_LOGIN, { width: 480, height: 720 }, async (tela, j) => {
     if (tela === "login") return;
     anotarSessao("login feito");
+    ultimoLogin = performance.now();
     const leu = await atualizar();
     if (j.isDestroyed() || j.atendida) return;
     j.atendida = true; // a página pode terminar de carregar mais de uma vez

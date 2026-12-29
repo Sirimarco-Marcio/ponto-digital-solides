@@ -41,3 +41,37 @@ cenario("I40 login feito 4 min depois do clique: não bate e avisa", {}, async (
   assert.equal(s.balao().titulo, "Ponto não registrado");
   assert.equal(s.balao().aviso, "O login demorou. Clique no emoji para bater.");
 });
+
+const semPontos = "<title> </title><h1>Outra tela</h1>"; // título em branco também não é a de login
+const vencida = (entrada) => () => ({ agora: "2026-12-29T18:00:00", solides: { entrada, dias: { "2026-12-29": [["08:00", "12:00", "TRABALHANDO"]] } } });
+
+for (const entrada of ["login", "estranha"]) {
+  cenario(`I58 sessão vencida com uma página que não é a de login (entrada ${entrada}): pede para entrar, não diz fora do ar`, vencida(entrada), async (s) => {
+    await s.ler();
+    s.solides.html = semPontos;
+    await s.ver();
+    assert.deepEqual([s.estado().precisaLogin, s.estado().erro, s.logins], [true, null, 1]);
+    s.solides.html = undefined;
+    await s.login();
+    assert.deepEqual([s.estado().precisaLogin, s.estado().erro], [false, null]);
+    assert.equal(s.balao().titulo, "Pontos de hoje");
+  });
+}
+
+cenario("I59 a página de pontos não abre logo depois do login: é fora do ar, e não pede para entrar de novo", vencida("estranha"), async (s) => {
+  await s.ler();
+  s.solides.html = semPontos;
+  await s.ver();
+  await s.login();
+  await s.passar(11 * 60000);
+  assert.deepEqual([s.estado().precisaLogin, s.logins], [false, 1]);
+  assert.equal(s.estado().foraDoAr, "Histórico fora do ar");
+});
+
+cenario("I60 sem pontos e a entrada da Sólides não responde: fora do ar", vencida("falha"), async (s) => {
+  await s.ler();
+  s.solides.html = semPontos;
+  await s.ver();
+  assert.deepEqual([s.estado().precisaLogin, s.logins], [false, 0]);
+  assert.equal(s.balao().titulo, "Histórico fora do ar");
+});

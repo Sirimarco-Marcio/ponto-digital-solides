@@ -69,7 +69,14 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
   const doServidor = () => new Date(Date.now() + solides.adiantado);
   s.registrar = (hora, data) => registrar(solides.dias, data || dataDe(doServidor()), hora || horaDe(doServidor()));
 
-  async function buscar() {
+  // A entrada do site, sem contar como leitura: solides.entrada = "logada" (padrão), "login", "estranha" ou "falha".
+  function entrada() {
+    if (solides.entrada === "falha") throw new Error("net::ERR_INTERNET_DISCONNECTED");
+    const html = { login: '<input type="submit" name="btnLogin">', estranha: "<h1>Olá</h1>" }[solides.entrada] || '<a href="../logout">Sair</a>';
+    return { ok: true, status: 200, url: `${SITE}/Tangerino/`, headers: cabecalhos(), text: async () => html };
+  }
+  async function buscar(url) {
+    if (String(url).endsWith("/Tangerino/")) return entrada();
     s.pedidos++;
     await assentar(2); // rede de verdade não responde no mesmo tique: a janela fechada avisa antes
     if (solides.modo === "falha") throw new Error("net::ERR_INTERNET_DISCONNECTED");
@@ -334,6 +341,7 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
       return undefined;
     }
   };
+  s.diario = () => fs.readFileSync(path.join(pasta, "sessao.log"), "utf8");
   s.menu = async () => {
     await enviarIpc("menu");
     return app.itens;

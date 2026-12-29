@@ -135,7 +135,9 @@ Enquanto a dúvida de hoje não se resolve, ele não bate outro ponto por cima.
 ```mermaid
 flowchart TD
   A["Pede a página de horas"] --> B{"Respondeu?"}
-  B -->|"não, ou com erro"| E["Mostra os pontos salvos<br/>e avisa: fora do ar"]
+  B -->|"não, ou com erro"| V{"A entrada da Sólides<br/>pede login?"}
+  V -->|"sim"| C
+  V -->|"não"| E["Mostra os pontos salvos<br/>e avisa: fora do ar"]
   B -->|sim| T["Acerta o relógio pela<br/>hora da Sólides"]
   T --> C{"Que página é?"}
   C -->|login| L["Pede para você entrar"]
