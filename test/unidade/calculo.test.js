@@ -157,3 +157,7 @@ test("U45 jornada cumprida sem intervalo fecha o dia", () => {
   const r = conta(comMotivo("08:00", "08:00-16:00"), "16:05");
   assert.deepEqual([r.estado, r.completo], ["fora", true]);
 });
+test("U52 voltou depois de cumprir a jornada: a hora de sair não é antes da volta", () => {
+  const pontos = [[480, 720], [780, 1080], [1140, null]].map(([entrada, saida]) => ({ tipo: "TRABALHANDO", entrada, saida }));
+  assert.equal(calcularDia({ previsto: 480, pontos }, 1141).saida, 1140);
+});

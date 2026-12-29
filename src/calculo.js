@@ -54,7 +54,7 @@ function calcularDia(dia, agora, cfg = PADRAO) {
 
   if (!pontos.length) return conta(previsto ? "sem-entrada" : "sem-jornada");
   // Almoço conta o tempo configurado no mínimo: o que ainda não foi tirado empurra a saída.
-  if (aberto != null) return conta("trabalhando", previsto ? aberto + falta + almocoRestante : null);
+  if (aberto != null) return conta("trabalhando", previsto ? Math.max(aberto, aberto + falta + almocoRestante) : null);
   const motivo = anterior.motivo;
   if (!previsto) return conta(motivo === "volto" || motivo === "almoco" ? "pausa" : "fora");
   if (motivo === "volto") return conta("pausa", agora + Math.max(0, falta) + almocoRestante);
