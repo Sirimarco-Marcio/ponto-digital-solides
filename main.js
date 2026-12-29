@@ -648,6 +648,7 @@ ipcMain.on("menu", () =>
     { label: "Configurações…", click: abrirConfig },
     ...(manual() ? [] : [{ label: "Entrar na Sólides", click: entrar }, { label: "Trocar código ou PIN", click: abrirConta }]),
     { type: "separator" },
+    { label: "Procurar atualização", click: () => procurarVersao({ pedido: true }) },
     { label: "Fechar relógio", click: () => app.quit() },
   ]).popup({ window: timer }));
 ipcMain.handle("salvar-conta", (_, { codigo, pin }) => {
@@ -669,21 +670,31 @@ ipcMain.handle("salvar-conta", (_, { codigo, pin }) => {
 
 // ---------- aviso de versão nova ----------
 let versaoNova = null;
-async function procurarVersao() {
-  const salvo = lerJson("atualizacao.json", {});
-  let { versao } = salvo;
-  if (salvo.data !== hoje()) {
+function notificar(title, body, aoClicar) {
+  const n = new Notification({ title, body });
+  if (aoClicar) n.on("click", aoClicar);
+  n.show();
+}
+// pedido = a pessoa clicou em "Procurar atualização": confere na hora e sempre responde.
+async function procurarVersao({ pedido = false } = {}) {
+  let { data, versao } = lerJson("atualizacao.json", {});
+  if (pedido || data !== hoje()) {
     try {
       versao = await ultimaVersao((url, op) => net.fetch(url, op));
       gravarJson("atualizacao.json", { data: hoje(), versao });
-    } catch {} // sem internet: tenta de novo na próxima hora
+    } catch {
+      // sem internet: tenta de novo na próxima hora
+      if (pedido) return notificar("Não consegui procurar atualização", "Confira a internet e tente de novo.");
+    }
   }
-  if (!maisNova(versao, app.getVersion()) || versao === versaoNova) return;
+  if (!maisNova(versao, app.getVersion())) {
+    if (pedido) notificar("O relógio está atualizado", `Você já usa a versão ${app.getVersion()}, a mais nova.`);
+    return;
+  }
+  if (versao === versaoNova && !pedido) return;
   versaoNova = versao;
   enviar();
-  const n = new Notification({ title: `Relógio de Ponto ${versao} disponível`, body: "Clique para baixar. Seus dados continuam." });
-  n.on("click", () => shell.openExternal(BAIXAR));
-  n.show();
+  notificar(`Relógio de Ponto ${versao} disponível`, "Clique para baixar. Seus dados continuam.", () => shell.openExternal(BAIXAR));
 }
 
 // ---------- início ----------
@@ -705,8 +716,8 @@ app.whenReady().then(async () => {
   carregarDias();
   setInterval(tique, 1000);
   if (app.isPackaged) {
-    setTimeout(procurarVersao, 10000);
-    setInterval(procurarVersao, 3600000); // só vai à internet uma vez por dia
+    setTimeout(() => procurarVersao(), 10000);
+    setInterval(() => procurarVersao(), 3600000); // só vai à internet uma vez por dia
   }
   if (process.env.RELOGIO_TESTE)
     return require("./test/visual")({ timer, estado, hoje, tique, mudarLateral, verPontos, abrirConfig, abrirCorrigir, abrirHistorico, procurarVersao, janelaPontos: () => janelaPontos, hora: (h) => (horaDeTeste = h) });
