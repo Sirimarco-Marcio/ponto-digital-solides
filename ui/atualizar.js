@@ -1,7 +1,7 @@
 const el = (id) => document.getElementById(id);
 // Cada etapa: o que escrever e os botões [ação, texto]; o primeiro é o de destaque.
 const TELAS = {
-  procurando: () => ({ titulo: "Procurando atualização…" }),
+  procurando: () => ({ titulo: "Procurando atualização…", barra: null }),
   "em-dia": ({ atual }) => ({
     titulo: "O relógio está atualizado", texto: `Você já usa a versão ${atual}, a mais nova.`, botoes: [["fechar", "Fechar"]],
   }),
