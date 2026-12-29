@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { lerPagina } = require("../src/ler-pagina");
-const { gerarTxt, juntarDias } = require("../src/historico");
+const { lerPagina } = require("../../src/ler-pagina");
+const { gerarTxt, juntarDias } = require("../../src/historico");
 
 // Mesma estrutura vista na página da Sólides (classes, nomes dos campos e textos).
 const cab = (t) => `<tr class="folhaponto-header"><td></td><td>${t}</td></tr>`;

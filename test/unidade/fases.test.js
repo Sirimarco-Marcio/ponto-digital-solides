@@ -1,8 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { calcularDia } = require("../src/calculo");
-const { faseDoDia, avisoCruzado } = require("../src/fases");
-const { paraMin: m } = require("../src/ler-pagina");
+const { calcularDia } = require("../../src/calculo");
+const { faseDoDia, avisoCruzado } = require("../../src/fases");
+const { paraMin: m } = require("../../src/ler-pagina");
 const fase = (faixas, hora, destaque) => {
   const d = { previsto: 480, pontos: faixas.map((f) => ({ tipo: "TRABALHANDO", entrada: m(f.split("-")[0]), saida: m(f.split("-")[1]) })) };
   return faseDoDia(calcularDia(d, m(hora)), m(hora), destaque);
@@ -31,4 +31,24 @@ test("avisos disparam uma vez, e o mais urgente vence", () => {
 test("cada fase tem seu alvo", () => {
   assert.deepEqual([fase(["08:00-"], "09:00"), fase(["08:00-12:00"], "12:10"), fase(["08:00-12:00", "13:00-"], "14:00"), fase(["08:00-12:00", "13:00-17:00"], "17:10")].map((f) => [f.chave, f.alvo]),
     [["manha", 840], ["almoco", 780], ["saida", 1020], ["fim", null]]);
+});
+const comMotivo = (previsto, ...faixas) => ({ previsto, pontos: faixas.map((f) => {
+  const [horas, motivo] = f.split(" ");
+  const [e, s] = horas.split("-");
+  return { tipo: "TRABALHANDO", entrada: m(e), saida: m(s), ...(motivo && { motivo }) };
+}) });
+const em = (d, h) => faseDoDia(calcularDia(d, m(h)), m(h));
+
+test("U34 pausa: mostra desde quando está fora, sem alvo nem sinal; na folga também", () => {
+  const esperado = { chave: "pausa", alvo: null, nota: 0.5, rotulo: "Fora desde 15:00", valor: 30, semSinal: true };
+  assert.deepEqual(em(comMotivo(480, "08:00-12:00", "13:00-15:00 volto"), "15:30"), esperado);
+  assert.deepEqual(em(comMotivo(0, "08:00-15:00 volto"), "15:30"), esperado);
+});
+test("U35 pausa antes do almoço não apaga o limite do almoço", () => {
+  const f = em(comMotivo(480, "08:00-09:00 volto", "10:30-"), "11:00");
+  assert.deepEqual([f.chave, f.alvo], ["manha", 840]);
+});
+test("U42b no almoço depois do médico, volta uma hora depois de sair", () => {
+  const f = em(comMotivo(480, "08:00-09:00 volto", "10:30-12:00"), "12:20");
+  assert.deepEqual([f.chave, f.rotulo, f.alvo, f.valor], ["almoco", "Voltar às 13:00", 780, -40]);
 });

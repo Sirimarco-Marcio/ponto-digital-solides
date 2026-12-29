@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { escolherTela, argumentos } = require("../src/tela");
+const { escolherTela, argumentos } = require("../../src/tela");
 
 test("automático usa X11 quando existe, senão Wayland", () => {
   assert.equal(escolherTela("auto", { DISPLAY: ":0" }), "x11");
