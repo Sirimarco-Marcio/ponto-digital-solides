@@ -1,6 +1,7 @@
 // Pontos que a Sólides confirmou mas que o histórico dela ainda não mostra (página fora do ar ou atrasada).
 // Ficam só neste computador até a leitura online trazer o mesmo ponto. A online sempre vence.
 const TOLERANCIA = 3; // minutos entre o clique daqui e a hora gravada lá
+const PERTO = 10; // com o relógio do computador um pouco errado
 const TIPO = "TRABALHANDO";
 const deTrabalho = (p) => !p.tipo || p.tipo === TIPO;
 const horas = (dia) => (dia?.pontos || []).filter(deTrabalho).flatMap((p) => [p.entrada, p.saida]).filter((h) => h != null);
@@ -24,7 +25,7 @@ function normalizar(bruto) {
 // Mesmo ponto apesar do relógio errado: poucos minutos, ou fuso de horas cheias.
 function parecido(a, b) {
   const d = Math.abs(a - b);
-  return d <= 10 || (d <= 183 && Math.min(d % 60, 60 - (d % 60)) <= TOLERANCIA);
+  return d <= PERTO || (d <= 183 && Math.min(d % 60, 60 - (d % 60)) <= TOLERANCIA);
 }
 
 // Cada ponto online confirma no máximo um ponto local; os confirmados escolhem antes.
@@ -42,9 +43,10 @@ function conferir(dia, lista) {
       achados.add(p);
     }
   };
-  casar((o, p) => Math.abs(o - p.h) <= TOLERANCIA);
-  // Hora mais distante só vale se apareceu depois do clique.
-  casar((o, p) => p.viu != null && online.length > p.viu.length && !p.viu.includes(o) && parecido(o, p.h));
+  casar((o, p) => Math.abs(o - p.h) <= TOLERANCIA && !(duvidoso(p) && p.viu?.includes(o)));
+  // Hora mais distante só vale para ponto confirmado: numa dúvida, a volta do almoço passaria pela saída.
+  // Sem saber o que ela mostrava antes do clique, só poucos minutos valem.
+  casar((o, p) => !duvidoso(p) && (p.viu ? online.length > p.viu.length && !p.viu.includes(o) && parecido(o, p.h) : Math.abs(o - p.h) <= PERTO));
   return { resto: lista.filter((p) => !achados.has(p)), usadas: online.filter((o) => !livres.includes(o)) };
 }
 const pendentes = (dia, lista) => conferir(dia, lista).resto;

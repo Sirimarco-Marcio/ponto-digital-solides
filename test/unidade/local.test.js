@@ -97,3 +97,11 @@ test("U47 a hora que já confirmou um ponto não confirma outro na leitura segui
   assert.deepEqual(limpar(depois, online, TER)[TER].map((x) => x.h), [487], "continua em dúvida");
   assert.deepEqual(limpar(depois, [dia(TER, p(480, 487))], TER), {});
 });
+test("U48 dúvida só se resolve com a mesma hora: a volta batida 1 h depois não prova a saída", () => {
+  const duvida = { [TER]: [incerto(720, [480])] };
+  for (const volta of [723.5, 730, 780, 840, 900].map(Math.ceil)) assert.deepEqual(limpar(duvida, [dia(TER, p(480, volta))], TER), duvida, `volta ${volta}`);
+  for (const mesma of [717, 720, 723]) assert.deepEqual(limpar(duvida, [dia(TER, p(480, mesma))], TER), {}, `mesma ${mesma}`);
+});
+test("U49 ponto certo batido sem ver o histórico, com o relógio errado, não conta em dobro", () => {
+  assert.deepEqual(limpar({ [TER]: [certo(486, null)] }, [dia(TER, p(480))], TER), {});
+});
