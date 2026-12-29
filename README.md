@@ -12,8 +12,9 @@ Um relógio pequeno que fica na tela do computador (Windows ou Linux) e mostra q
 Precisa de Windows 10 ou 11, de 64 bits.
 
 1. Baixe o [Instalar-Relogio-de-Ponto.exe](https://github.com/Sirimarco-Marcio/ponto-digital-solides/releases/latest/download/Instalar-Relogio-de-Ponto.exe).
-2. Abra o arquivo. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital, que é paga.
-3. Escolha a pasta e as opções: iniciar junto com o Windows e ícone na área de trabalho.
+2. Se o navegador disser que o arquivo "normalmente não é baixado", clique em **⋯** ao lado dele > **Manter** > **Mostrar mais** > **Manter assim mesmo**.
+3. Abra o arquivo. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. Os dois avisos aparecem porque o instalador não tem assinatura digital, que é paga. As atualizações seguintes são feitas por dentro do relógio, sem esses avisos.
+4. Escolha a pasta e as opções: iniciar junto com o Windows e ícone na área de trabalho.
 
 Não precisa de senha de administrador.
 
@@ -64,7 +65,7 @@ Quando a sessão da Sólides vencer, aparece "Clique para entrar". É só clicar
 | O que fazer | O que acontece |
 |---|---|
 | Clicar nos **números** | Lê os pontos na Sólides e mostra os de hoje, o que falta e o saldo |
-| Clicar no **emoji** | **Bate o ponto na hora**, sem pedir confirmação |
+| Clicar no **emoji** | **Bate o ponto.** Na saída, pergunta antes qual saída é |
 | Arrastar | Muda o relógio de lugar |
 | Botão direito | Abre o menu |
 
@@ -74,12 +75,27 @@ O emoji mostra qual é o próximo ponto:
 |---|---|
 | 🏢 | Chegada |
 | 🍽️ | Saída para o almoço |
-| 💻 | Volta do almoço |
+| 💻 | Volta ao trabalho |
 | 🏠 | Ir embora |
-| 😴 | Os pontos do dia já foram batidos |
-| ⏰ | Ainda não leu os pontos de hoje |
+| 😴 | O dia está fechado. O clique pergunta se você voltou a trabalhar |
+| ⏰ | Ainda não leu os pontos de hoje. O clique **só lê**, não bate |
+| 👆 | O histórico da Sólides está fora do ar. O clique bate sem ver os pontos |
 
-Depois de bater um ponto, ele espera 5 minutos para aceitar outro. Isso evita registro repetido por engano.
+Contra o clique sem querer:
+- Quando o relógio abre da lateral, ou quando acaba de ler os pontos do dia, o emoji fica cinza e parado por 1 segundo.
+- Depois de bater um ponto, ele espera 5 minutos para aceitar outro.
+
+### Que saída é esta?
+
+Ao bater uma saída, escolha o motivo:
+
+| Botão | O que muda nas contas |
+|---|---|
+| 🍽️ Almoço | Conta como o almoço do dia, que é um só |
+| 🚶 Saio e volto hoje | Médico, banco e outras saídas no meio do dia. O tempo fora não conta como trabalho nem como almoço |
+| 🏠 Fim do dia | Fecha o dia |
+
+Na Sólides o ponto é o mesmo nos três casos: o motivo fica só no seu computador. Se fechar a pergunta ou não responder em 30 segundos, nada é batido. Escolheu errado? Botão direito > **Última saída foi**.
 
 ### Cores
 
@@ -93,7 +109,7 @@ O relógio vibra quando faltam 5, 3 e 1 minuto, e fica grande quando dá a hora.
 
 ### Hora extra
 
-**Semana** (desde segunda) e **Acumulado** contam até o dia anterior. O dia de hoje só entra quando você completa a jornada ou bate todos os pontos.
+**Semana** (desde segunda) e **Acumulado** contam até o dia anterior. O dia de hoje só entra quando você completa a jornada ou fecha o dia.
 
 ### Esconder na lateral
 
@@ -101,7 +117,7 @@ No menu, marque **Esconder na lateral**. O relógio vira uma tira na borda da te
 
 ## Modo manual (PJ)
 
-O clique no emoji anota o horário no seu computador. Nada é enviado. Você pode fazer quantas pausas quiser no dia.
+O clique no emoji anota o horário no seu computador. Nada é enviado. Você pode sair e voltar quantas vezes quiser no dia.
 
 **Empresas.** Em **Configurações…**, cadastre cada empresa com as horas por dia, o tempo de almoço e os dias da semana. Cada uma tem os próprios pontos e o próprio saldo.
 
@@ -140,12 +156,17 @@ Botão direito > **Configurações…**
 
 - Tudo fica no seu computador, em `%APPDATA%\relogio-ponto` (Windows) ou `~/.config/relogio-ponto` (Linux). O programa só conversa com a Sólides e, uma vez por dia, pergunta ao GitHub se há versão nova. No modo manual, só com o GitHub.
 - O código, o PIN e a sessão são criptografados pelo sistema e só abrem no seu usuário.
+- No modo manual, o relógio guarda uma cópia dos seus pontos por dia, dos últimos 10 dias de uso, na pasta `copias`. Se o arquivo principal estragar, ele recupera sozinho e avisa.
 - Seus pontos ficam também em um arquivo de texto (`pontos.txt` ou `pontos-manual.txt`), nessa mesma pasta. Para abrir: botão direito > **Abrir pontos.txt**.
 - A Sólides pode pedir localização e câmera ao bater o ponto. O programa libera as duas só para ela.
 
 ## Atualizar e desinstalar
 
-Quando sai uma versão nova, aparecem uma notificação e um ponto verde no relógio. Clique com o botão direito > **Atualizar para…**. O relógio baixa a versão nova, confere o arquivo, instala por cima e reabre sozinho, sem apagar nada (até a 1.1.1, ele abre o download no navegador). Para conferir na hora: botão direito > **Procurar atualização**.
+Quando sai uma versão nova, aparecem uma notificação e um ponto verde no relógio. Clique na notificação, ou com o botão direito > **Atualizar para…**. Uma janela mostra o andamento: o relógio baixa a versão nova, confere o arquivo, instala por cima e reabre sozinho, sem apagar nada. Para conferir na hora: botão direito > **Procurar atualização**.
+
+![A janela de atualização, com a barra de progresso](docs/atualizacao.png)
+
+Até a versão 1.1.1, o clique só abre o download no navegador: baixe e instale por cima uma vez.
 
 **Windows**
 - **Atualizar:** baixe o instalador novo e instale por cima.
@@ -164,17 +185,25 @@ Nos dois casos, seus dados continuam. Para apagar também, exclua a pasta de dad
 ## Se algo der errado
 
 - **"Histórico da Sólides fora do ar":** o relógio mostra os pontos salvos no computador e tenta de novo a cada 10 minutos. Dá para bater ponto normalmente: o ponto confirmado fica guardado aqui até aparecer no histórico.
-- **"Não sei se registrou":** confira na Sólides antes de bater de novo.
+- **"Não sei se registrou":** a Sólides não confirmou o ponto. O relógio não bate outro por cima e confere sozinho até o ponto aparecer. Se você já sabe a resposta, clique em **Registrou** ou **Não registrou**.
+- **"O relógio deste computador está adiantado" (ou atrasado):** as contas usam a hora da Sólides, que é a que vale. Acerte a hora do computador quando puder.
+- **"A Sólides mudou a página de pontos":** o relógio não consegue mais ler o histórico, mas mantém os pontos que já tinha. Procure uma atualização.
 - **A empresa só aceita o ponto pelo Chrome:** botão direito > **Abrir tela de ponto no Chrome**.
 
 ## Para quem programa
+
+Para entender o código sem abrir os arquivos, comece por [Como funciona](docs/como-funciona.md): diagramas das partes do programa e de cada fluxo.
 
 Precisa do Node.js 22 ou mais novo.
 
 ```
 npm install
-npm start            # abre o relógio
-npm test             # testes das contas e da leitura da página
-npm run instalador   # no Windows: gera dist/Instalar-Relogio-de-Ponto.exe
-npm run pacote:linux # no Linux: gera dist/relogio-de-ponto-linux.tar.gz
+npm start                # abre o relógio
+npm test                 # testes unitários, de integração e, no Linux, da atualização
+npm run test:app         # o aplicativo de verdade contra uma Sólides de mentira (abre janelas por uns minutos)
+npm run test:app -- A10  # só um caso
+npm run instalador       # no Windows: gera dist/Instalar-Relogio-de-Ponto.exe
+npm run pacote:linux     # no Linux: gera dist/relogio-de-ponto-linux.tar.gz
 ```
+
+Nenhum teste acessa a Sólides nem bate ponto de verdade: a rede é bloqueada e os dados ficam em uma pasta temporária.
