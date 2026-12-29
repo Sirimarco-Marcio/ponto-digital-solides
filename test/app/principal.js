@@ -1,0 +1,325 @@
+// Electron de verdade com uma Sólides de mentira. Nenhum endereço real é alcançado.
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, safeStorage, session, shell } = require("electron");
+
+// Erro aqui nunca abre janela na tela de quem roda: imprime e sai.
+const morrer = (e) => {
+  console.log(`FALHOU: ${e?.stack || e}`);
+  app.exit(1);
+};
+process.on("uncaughtException", morrer);
+process.on("unhandledRejection", morrer);
+dialog.showErrorBox = () => {};
+Menu.setApplicationMenu(null);
+
+app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND");
+app.commandLine.appendSwitch("no-proxy-server"); // com o proxy do sistema, a regra acima não vale
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { SITE, criar, dataDe } = require("../apoio/solides-falsa");
+
+// Nenhum programa abre de verdade; vale para o main.js e o src/, carregados depois.
+const programas = [];
+require("node:child_process").spawn = (...a) => {
+  programas.push(a[0]);
+  return { unref() {}, on() {}, once() {} };
+};
+
+const RAIZ = path.resolve(__dirname, "../..");
+const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "relogio-app-"));
+process.env.RELOGIO_DADOS = pasta;
+process.env.RELOGIO_ESPERA_PONTO = "8000";
+delete process.env.RELOGIO_TESTE;
+app.setAppPath(RAIZ); // o main.js abre as telas por caminho relativo
+app.setPath("userData", pasta);
+// No Linux o app reabriria a si mesmo para escolher a tela, e o resultado se perderia.
+if (process.platform === "linux" && !process.argv.some((a) => a.startsWith("--ozone-platform="))) {
+  const tela = process.env.DISPLAY ? "x11" : "wayland";
+  app.commandLine.appendSwitch("ozone-platform", tela);
+  process.argv.push(`--ozone-platform=${tela}`);
+}
+
+// O dia começa sempre em 29/12/2026 09:00, e o teste adianta o relógio para vencer a espera entre pontos.
+const Real = Date;
+let salto = new Real("2026-12-29T09:00:00") - Real.now();
+globalThis.Date = class extends Real {
+  constructor(...a) {
+    if (a.length) super(...a);
+    else super(Real.now() + salto);
+  }
+  static now() { return Real.now() + salto; }
+};
+const adiantar = (min) => (salto += min * 60000);
+const irPara = (quando) => (salto = new Real(quando) - Real.now());
+const hoje = () => dataDe(new Date());
+
+let menu = [];
+Notification.prototype.show = () => {};
+shell.openExternal = async () => {};
+
+const falsa = criar();
+const naRede = []; // pedidos a qualquer lugar que não seja a Sólides falsa
+const vigiar = (ses) => ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (p, seguir) => {
+  if (!p.url.startsWith(`${SITE}/`)) naRede.push(p.url);
+  seguir({ cancel: !p.url.startsWith(`${SITE}/`) });
+});
+
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+async function ate(cond, oQue, ms = 15000) {
+  for (const fim = Real.now() + ms; Real.now() < fim; await esperar(30)) {
+    const v = await cond();
+    if (v) return v;
+  }
+  throw new Error(`não aconteceu: ${oQue}`);
+}
+
+const janela = (nome) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().endsWith(`ui/${nome}.html`));
+// Uma janela que fecha no meio nunca responde: não dá para esperar por ela.
+const js = async (nome, codigo) => (await Promise.race([
+  janela(nome)?.webContents.executeJavaScript(codigo).catch(() => null),
+  esperar(1000),
+])) ?? null;
+const texto = (nome, seletor) => js(nome, `document.querySelector(${JSON.stringify(seletor)})?.textContent ?? null`);
+const centro = (nome, seletor, contem = "") => js(nome, `(() => {
+  const e = [...document.querySelectorAll(${JSON.stringify(seletor)})].find((x) => x.textContent.includes(${JSON.stringify(contem)}));
+  const r = e?.getBoundingClientRect();
+  return r && r.width ? { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } : null;
+})()`);
+function mouse(nome, ponto) {
+  const wc = janela(nome).webContents;
+  wc.sendInputEvent({ type: "mouseMove", ...ponto });
+  wc.sendInputEvent({ type: "mouseDown", button: "left", clickCount: 1, ...ponto });
+  wc.sendInputEvent({ type: "mouseUp", button: "left", clickCount: 1, ...ponto });
+}
+async function clicar(nome, seletor, contem) {
+  const p = await ate(() => centro(nome, seletor, contem), `${contem || seletor} na janela ${nome}`, 8000);
+  mouse(nome, p);
+}
+
+const falhas = [];
+let total = 0;
+async function caso(id, nome, corpo) {
+  total++;
+  let limite;
+  try {
+    await Promise.race([corpo(), new Promise((_, r) => (limite = setTimeout(() => r(new Error("passou de 45 s")), 45000)))]);
+    console.log(`ok ${id} ${nome}`);
+  } catch (e) {
+    falhas.push(id);
+    console.log(`FALHOU ${id} ${nome}: ${e.message.replace(/\s+/g, " ")}`);
+  } finally {
+    clearTimeout(limite);
+  }
+}
+
+function terminar(codigo) {
+  console.log(`\n${total - falhas.filter((f) => /^A/.test(f)).length} de ${total} passaram${falhas.length ? `; falharam: ${falhas.join(" ")}` : ""}`);
+  if (falsa.desconhecidos.length) console.log(`404 na Sólides falsa: ${[...new Set(falsa.desconhecidos)].join(" ")}`);
+  setTimeout(() => app.exit(codigo), 300);
+}
+process.on("exit", () => {
+  try {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  } catch {} // o Chromium ainda pode segurar algum arquivo
+});
+setTimeout(() => {
+  console.log("FALHOU: passou do limite de 5 min");
+  falhas.push("limite");
+  terminar(1);
+}, 300000);
+
+// A1 a A9, A17 e A18 chamam o src/bater de verdade. No clique, nenhum envio pode ter saído.
+async function bater(cenario, esperado) {
+  falsa.cenario = cenario;
+  falsa.envios = [];
+  const noClique = []; // envios que já tinham saído a cada chamada de aoClicar
+  const { baterPonto } = require(path.join(RAIZ, "src", "bater.js"));
+  const r = await baterPonto({
+    ses: session.fromPartition("persist:solides"),
+    site: SITE,
+    url: `${SITE}/Tangerino/?wicket:bookmarkablePage=:com.frw.tangerino.web.pages.web.cadastro.EditBaterPontoPage&funcionalidade=4`,
+    conta: { codigo: "0000", pin: "1111" },
+    aoClicar: () => noClique.push(falsa.envios.length),
+  });
+  const viva = !!r.janela && !r.janela.isDestroyed();
+  if (viva) r.janela.destroy();
+  const { tipo, msg, envios, janela, clicou = true } = esperado;
+  assert.equal(r.tipo, tipo);
+  if (msg) assert.equal(r.msg, msg);
+  if (envios) assert.deepEqual(falsa.envios, envios);
+  if (janela) assert.ok(viva, "r.janela aberta");
+  assert.deepEqual({ clicou: r.clicou, noClique }, { clicou, noClique: clicou ? [0] : [] });
+}
+const responde = (status, corpo, extra = {}) => ({ resposta: { status, corpo }, ...extra });
+const sucesso = (extra) => responde(200, { sucesso: true }, extra);
+const ENVIO = { origem: "clique", codigo: "0000", pin: "1111" };
+
+// Cada linha: id, nome e os pares [cenário da página, o esperado]. O atraso deixa a tela ser olhada antes da resposta.
+const DA_PAGINA = {
+  A1: ["resposta de sucesso", [sucesso(), { tipo: "ok", envios: [ENVIO] }]],
+  A2: ["recusa explícita", [responde(200, { sucesso: false, mensagem: "PIN inválido" }), { tipo: "recusado", msg: "PIN inválido" }]],
+  A3: ["504 com JSON", [responde(504, { message: "Gateway Timeout" }), { tipo: "incerto" }]],
+  A4: ["sucesso de um envio antigo não vale", [{ antigo: true }, { tipo: "incerto", envios: [ENVIO] }]],
+  A5: ["aviso que já estava na tela", [sucesso({ toastAntes: "Sua sessão expira em breve", atraso: 1500 }), { tipo: "ok" }]],
+  A6: ["aviso novo sem nenhum envio", [{ toastNovo: "Fora do horário permitido", semEnvio: true }, { tipo: "recusado", msg: "Fora do horário permitido" }]],
+  A7: ["comunicado aberto antes do clique", [sucesso({ modalAntes: true, atraso: 1500 }), { tipo: "ok" }]],
+  A8: ["janela nova da Sólides sem envio", [{ modalNovo: true, semEnvio: true }, { tipo: "precisa-janela", janela: true }]],
+  A9: ["tela de ponto deslogada", [{ deslogado: true }, { tipo: "login", clicou: false }]],
+  A17: ["recusa com HTTP 500 e resposta vazia são dúvida",
+    [responde(500, { sucesso: false, mensagem: "Erro interno" }), { tipo: "incerto" }],
+    [responde(200, {}), { tipo: "incerto" }]],
+  A18: ["aviso novo não decide quando há envio ou outro pedido",
+    [sucesso({ toastNovo: "Localização imprecisa", atraso: 4000 }), { tipo: "ok" }],
+    [{ toastNovo: "Localização imprecisa", semEnvio: true, outroAjax: true }, { tipo: "incerto" }]],
+};
+async function daPagina(id) {
+  const [nome, ...passos] = DA_PAGINA[id];
+  await caso(id, nome, async () => {
+    for (const [cenario, esperado] of passos) await bater(cenario, esperado);
+  });
+}
+
+const emoji = () => texto("timer", "#ponto");
+const rotulo = () => texto("timer", "#rotulo");
+const rodape = () => texto("timer", "#rodape");
+const titulo = () => texto("pontos", "#titulo");
+// Outro dia, para um caso não herdar os pontos do anterior.
+async function novoDia(quando, pontos) {
+  irPara(quando);
+  falsa.cenario = sucesso();
+  falsa.envios = [];
+  falsa.foraDoAr = false;
+  falsa.dias = pontos ? { [hoje()]: pontos } : {};
+  await ate(async () => (await emoji()) === "⏰", "o dia virar no relógio", 5000);
+}
+// Clica no corpo do relógio e espera a leitura e a trava de 1 s.
+async function ler() {
+  await clicar("timer", "#textos");
+  await ate(async () => (await titulo()) !== null && (await titulo()) !== "Verificando na Sólides…", "o balão da leitura");
+  await esperar(1500);
+}
+
+async function rodar() {
+  await ate(() => js("timer", `document.getElementById("ponto")?.textContent`), "o relógio abrir");
+
+  for (const id of ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]) await daPagina(id);
+
+  falsa.cenario = sucesso();
+  falsa.envios = [];
+  falsa.dias = {};
+
+  await caso("A10", "⏰ lê, depois o emoji bate a chegada", async () => {
+    assert.equal(await texto("timer", "#ponto"), "⏰");
+    await clicar("timer", "#ponto");
+    await esperar(4000);
+    assert.equal(falsa.envios.length, 0, "envios depois do clique no ⏰");
+    await clicar("timer", "#ponto");
+    await ate(async () => (await texto("pontos", "#titulo")) === "Ponto registrado", "balão \"Ponto registrado\"");
+    assert.equal(falsa.envios.length, 1);
+    assert.equal(falsa.dias[hoje()].length, 1);
+  });
+
+  await caso("A11", "saída \"Saio e volto hoje\" pela pergunta", async () => {
+    if (!falsa.dias[hoje()]?.length) falsa.dias[hoje()] = [["07:00", "", "TRABALHANDO"]];
+    adiantar(6);
+    await clicar("timer", "#textos");
+    await ate(async () => (await texto("pontos", "#titulo")) === "Pontos de hoje", "balão com os pontos");
+    await esperar(1500);
+    const antes = falsa.envios.length;
+    await clicar("timer", "#ponto");
+    await clicar("pontos", "button", "Saio e volto hoje");
+    await ate(async () => (await texto("timer", "#rotulo"))?.startsWith("Fora desde"), "rótulo \"Fora desde\"");
+    assert.equal(falsa.envios.length, antes + 1);
+  });
+
+  await caso("A12", "clique logo que abre da lateral não bate", async () => {
+    adiantar(6);
+    ipcMain.emit("menu");
+    const item = menu.find((i) => i.label === "Esconder na lateral");
+    item.click({ ...item, checked: true });
+    await ate(() => js("timer", `document.body.className === "recolhido"`), "recolher na lateral");
+    await esperar(1500);
+    const antes = falsa.envios.length;
+    janela("timer").webContents.sendInputEvent({ type: "mouseMove", x: 11, y: 32 });
+    await ate(() => js("timer", `document.body.className !== "recolhido" && innerWidth > 100`), "abrir ao passar o mouse", 3000);
+    const botao = await js("timer", `(() => { const b = document.getElementById("ponto"); return { desabilitado: b.disabled, filtro: getComputedStyle(b).filter }; })()`);
+    await clicar("timer", "#ponto");
+    await esperar(5000);
+    assert.equal(falsa.envios.length, antes, "envios");
+    assert.equal(botao.desabilitado, true, "botão desabilitado");
+    assert.match(botao.filtro, /grayscale\(1\)/);
+  });
+
+  // Sai da lateral: com o relógio adiantado em um dia, ele se esconderia no meio dos casos.
+  ipcMain.emit("menu");
+  const lateral = menu.find((i) => i.label === "Esconder na lateral");
+  lateral.click({ ...lateral, checked: false });
+
+  await caso("A14", "dia fechado: o 😴 pergunta se voltou e bate a entrada", async () => {
+    await novoDia("2026-12-30T18:00:00", [["08:00", "12:00", "TRABALHANDO"], ["13:00", "15:00", "TRABALHANDO"]]);
+    await ler();
+    assert.deepEqual([await emoji(), await js("timer", `document.getElementById("ponto").disabled`)], ["😴", false]);
+    await clicar("timer", "#ponto");
+    await ate(async () => (await titulo()) === "Voltou a trabalhar?", "balão \"Voltou a trabalhar?\"", 5000);
+    assert.equal(falsa.envios.length, 0);
+    await clicar("pontos", "button", "Bater a entrada");
+    await ate(async () => (await titulo()) === "Ponto registrado", "balão \"Ponto registrado\"");
+    assert.equal(falsa.envios.length, 1);
+  });
+
+  await caso("A16", "histórico fora do ar sem leitura no dia: 👆", async () => {
+    await novoDia("2027-01-04T09:00:00");
+    assert.equal(await rotulo(), "Clique para ler");
+    falsa.foraDoAr = true;
+    await clicar("timer", "#textos");
+    await ate(async () => (await emoji()) === "👆", "emoji 👆", 8000);
+    assert.equal(await rotulo(), "Sem ver os pontos");
+    assert.equal(falsa.envios.length, 0);
+  });
+
+  // Por último entre os da tela: o envio sem resposta deixa o relógio ocupado até desistir.
+  await caso("A15", "dúvida na tela: \"Não registrou\" limpa o rodapé", async () => {
+    await novoDia("2027-01-05T09:00:00");
+    await ler();
+    falsa.cenario = { mudo: true };
+    await clicar("timer", "#ponto");
+    await ate(async () => /^Confirme o ponto 09:0\d$/.test(await rodape()), "rodapé \"Confirme o ponto\"", 20000);
+    await clicar("pontos", "button", "Não registrou");
+    await ate(async () => !(await rodape()).startsWith("Confirme"), "o rodapé limpar", 5000);
+    await esperar(1500);
+    assert.equal(falsa.envios.length, 1, "envios");
+  });
+
+  await daPagina("A17");
+  await daPagina("A18");
+
+  await caso("A13", "nenhum pedido fora da Sólides falsa, nenhum programa aberto", async () => {
+    assert.deepEqual({ rede: [...falsa.fora, ...naRede], programas }, { rede: [], programas: [] });
+  });
+}
+
+// Registrado antes do main.js: a Sólides falsa já está no lugar quando ele abrir o relógio.
+app.whenReady().then(() => {
+  // O menu continua de verdade, mas não aparece: guardo os itens para clicar por código.
+  const montar = Menu.buildFromTemplate.bind(Menu);
+  Menu.buildFromTemplate = (itens) => {
+    menu = itens;
+    return Object.assign(montar(itens), { popup() {} });
+  };
+  const ses = session.fromPartition("persist:solides");
+  ses.protocol.handle("https", falsa.atender);
+  vigiar(ses);
+  vigiar(session.defaultSession);
+  fs.writeFileSync(path.join(pasta, "conta.bin"), safeStorage.encryptString(JSON.stringify({ codigo: "0000", pin: "1111" })));
+  // Longe do canto onde fica o relógio de verdade.
+  fs.writeFileSync(path.join(pasta, "posicao.json"), JSON.stringify({ x: 40, y: 40 }));
+  setImmediate(() => rodar().then(() => terminar(falhas.length ? 1 : 0), (e) => {
+    console.log(`FALHOU: ${e.stack}`);
+    falhas.push("geral");
+    terminar(1);
+  }));
+});
+
+require(path.join(RAIZ, "main.js"));
