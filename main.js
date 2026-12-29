@@ -10,6 +10,8 @@ const { resumoDoDia, saldos } = require("./src/resumo");
 const { faseDoDia, avisoCruzado } = require("./src/fases");
 const { PADRAO, erroNaConfig, soCampos, completar } = require("./src/config");
 const { bater, corrigir, comHoje, empresaDoDia, historico } = require("./src/manual");
+const { pendentes, limpar, comLocais } = require("./src/local");
+const { baixar, instalarWindows, instalarLinux, limparSobras } = require("./src/instalar");
 const { maisNova, ultimaVersao, BAIXAR } = require("./src/atualizacao");
 const { prepararTela, semTela } = require("./src/tela");
 const { iniciaSozinho, mudarInicio } = require("./src/inicio");
@@ -73,13 +75,16 @@ let escolha = null; // empresa escolhida no menu, só para hoje
 const empresa = () => empresaDoDia(config.empresas, livro, hoje(), escolha);
 const cfgDa = ({ jornada, almoco, dias }) => ({ ...config, seguirSolides: false, jornada, almoco, dias });
 const cfgConta = () => (manual() ? cfgDa(empresa()) : config);
-const diasVistos = () => (manual() ? comHoje(livro[empresa().id]?.dias || [], hoje(), cfgConta()) : estado.dias);
+let locais = {}; // data -> pontos confirmados que o histórico da Sólides ainda não mostra
+const diasVistos = () => (manual() ? comHoje(livro[empresa().id]?.dias || [], hoje(), cfgConta()) : comLocais(estado.dias, locais, config.jornada));
+const aguardando = () => (manual() ? 0 : pendentes(estado.dias.find((d) => d.data === hoje()), locais[hoje()] || []).length);
 const diaDeHoje = () => diasVistos().find((d) => d.data === hoje());
 const contaDeHoje = (agora) => calcularDia(diaDeHoje(), agora, cfgConta());
 
 function carregarDias() {
   Object.assign(estado, { dias: [], lidoEm: null, precisaLogin: false, erro: null }, manual() ? {} : lerJson("dados.json", {}));
   livro = lerJson("manual.json", {});
+  locais = lerJson("pontos-locais.json", {});
 }
 function gravarManual(e, dias) {
   livro[e.id] = { nome: e.nome, dias };
@@ -110,18 +115,22 @@ async function restaurarSessao() {
   }
 }
 
-async function atualizar() {
-  if (manual()) return true;
-  if (estado.lendo) return false;
+let leitura = null; // quem pedir durante uma leitura espera a mesma
+const atualizar = () => (manual() ? Promise.resolve(true) : (leitura ??= lerSolides().finally(() => (leitura = null))));
+
+// Página de login de verdade. Uma página de erro pode ter link para o login, e isso não é sessão vencida.
+const ehLogin = (html, url) => /LoginPage/.test(url) || /name="[^"]*codigoEmpregador"/.test(html);
+
+async function lerSolides() {
   estado.lendo = true;
   enviar();
   try {
-    const r = await ses.fetch(URL_HORAS, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(45000) });
+    const r = await ses.fetch(URL_HORAS, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(25000) });
     if (!r.ok) throw new Error(`Sólides respondeu ${r.status}`);
     const html = await r.text();
     const dias = lerPagina(html);
     if (!dias) {
-      if (!/codigoEmpregador|LoginPage|loginForm/.test(html + r.url)) throw new Error("página da Sólides mudou");
+      if (!ehLogin(html, r.url)) throw new Error("a página de pontos abriu sem os pontos");
       if (!estado.precisaLogin) anotarSessao("sessao expirada ou sem login");
       estado.precisaLogin = true;
       estado.erro = null;
@@ -130,7 +139,8 @@ async function atualizar() {
     if (estado.precisaLogin || !estado.lidoEm) anotarSessao("leitura ok");
     Object.assign(estado, { dias: juntarDias(estado.dias, dias), lidoEm: Date.now(), precisaLogin: false, erro: null });
     gravarJson("dados.json", { dias: estado.dias, lidoEm: estado.lidoEm });
-    fs.writeFileSync(arqTxt(), gerarTxt(estado.dias));
+    guardarLocais(limpar(locais, dias, hoje()));
+    fs.writeFileSync(arqTxt(), gerarTxt(diasVistos()));
     await salvarSessao();
     return true;
   } catch (e) {
@@ -142,6 +152,19 @@ async function atualizar() {
     enviar();
   }
 }
+
+function guardarLocais(novos) {
+  if (JSON.stringify(novos) === JSON.stringify(locais)) return;
+  locais = novos;
+  gravarJson("pontos-locais.json", locais);
+}
+const motivo = () => (/ERR_(INTERNET|NAME|NETWORK|ADDRESS|PROXY)/.test(estado.erro || "") ? "Sem internet" : "Histórico da Sólides fora do ar");
+const lidoAs = () => (estado.lidoEm ? new Date(estado.lidoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : null);
+const avisoForaDoAr = () => (lidoAs() ? `Estes são os pontos salvos neste computador, lidos em ${lidoAs()}.` : "Ainda não há pontos salvos neste computador.");
+const avisoAguardando = () => {
+  const n = aguardando();
+  return n ? `${n > 1 ? `${n} pontos batidos aqui ainda não aparecem` : "1 ponto batido aqui ainda não aparece"} no histórico da Sólides.` : "";
+};
 
 // ---------- timer ----------
 let horaDeTeste = null;
@@ -161,7 +184,9 @@ function enviar() {
     lidoEm: estado.lidoEm,
     versaoNova,
     empresa: manual() ? empresa().nome : null,
-    lidoHoje: manual() || !!estado.lidoEm && new Date(estado.lidoEm).toDateString() === d.toDateString(),
+    foraDoAr: estado.erro ? motivo() : null,
+    baixando,
+    lidoHoje: manual() || !!locais[hoje()] || !!estado.lidoEm && new Date(estado.lidoEm).toDateString() === d.toDateString(),
     precisaLogin: estado.precisaLogin,
     erro: estado.erro,
     lendo: estado.lendo,
@@ -446,11 +471,17 @@ function entrar() {
   janelaLogin = abrirSite(URL_LOGIN, { width: 480, height: 720 }, async (tela, j) => {
     if (tela === "login") return;
     anotarSessao("login feito");
-    if (!(await atualizar()) || j.isDestroyed()) return;
+    const leu = await atualizar();
+    if (j.isDestroyed()) return;
+    if (!leu) {
+      // Entrou, mas o histórico não abre: não adianta pedir login de novo.
+      if (estado.precisaLogin) Object.assign(estado, { precisaLogin: false, erro: "o login funcionou, mas a página de pontos não abriu" });
+      await salvarSessao();
+    }
     const continuar = Date.now() - pontoPedidoEm < 3 * 60000;
     j.close();
     if (continuar) baterPonto(); // o login foi pedido por um clique no emoji
-    else verPontos({ reler: false });
+    else verPontos({ reler: false, foraDoAr: !leu });
   });
   janelaLogin.on("closed", () => {
     janelaLogin = null;
@@ -487,12 +518,10 @@ async function baterPonto() {
   enviar();
   try {
     // Lê antes: confirma a sessão e vê se já não há ponto recente (batido pelo celular, por exemplo).
-    if (!(await atualizar())) {
-      if (estado.precisaLogin) {
-        pontoPedidoEm = Date.now();
-        return entrar();
-      }
-      return verPontos({ reler: false, titulo: "Ponto não registrado", aviso: "Não consegui falar com a Sólides. Nada foi enviado." });
+    // Histórico fora do ar não impede: a tela de bater ponto é outra e confirma sozinha.
+    if (!(await atualizar()) && estado.precisaLogin) {
+      pontoPedidoEm = Date.now();
+      return entrar();
     }
     const antes = batidas();
     const recente = antes.length && minutosAgora() - Math.max(...antes) < TRAVA / 60000;
@@ -500,9 +529,14 @@ async function baterPonto() {
       return verPontos({ reler: false, titulo: "Ponto não registrado", aviso: "Você acabou de bater. Espere 5 min para bater outro." });
     if (diaCompleto()) return verPontos({ reler: false, aviso: "Os pontos de hoje já foram batidos." });
 
+    let dataDoClique = hoje(), minutoDoClique = Math.floor(minutosAgora());
     const r = await registrarNaSolides({
       ses, site: SITE, url: URL_PONTO, conta: lerSegredo("conta.bin"),
-      aoClicar: () => (ultimoEnvio = Date.now()),
+      aoClicar: () => {
+        ultimoEnvio = Date.now();
+        dataDoClique = hoje();
+        minutoDoClique = Math.floor(minutosAgora());
+      },
     });
     if (r.tipo === "login") {
       estado.precisaLogin = true;
@@ -517,10 +551,13 @@ async function baterPonto() {
       ultimoEnvio = 0;
       return verPontos({ reler: false, titulo: "Ponto não registrado", aviso: r.msg });
     }
+    const naSolides = () => (estado.dias.find((d) => d.data === hoje())?.pontos || []).flatMap((p) => [p.entrada, p.saida]).filter((x) => x != null).length;
+    const tinha = naSolides();
+    if (r.tipo === "ok") guardarLocais({ ...locais, [dataDoClique]: [...(locais[dataDoClique] || []), minutoDoClique] });
     const leu = await atualizar();
-    const entrou = leu && batidas().length > antes.length;
+    const entrou = leu && naSolides() > tinha;
     if (entrou || r.tipo === "ok")
-      return verPontos({ reler: false, titulo: "Ponto registrado", aviso: entrou ? "" : "A Sólides confirmou, mas o ponto ainda não aparece na lista." });
+      return verPontos({ reler: false, titulo: "Ponto registrado", aviso: [estado.erro ? `${motivo()}.` : "", avisoAguardando()].filter(Boolean).join(" ") });
     return verPontos({ reler: false, titulo: "Não sei se registrou", aviso: `${r.msg} Confira na Sólides antes de bater de novo.` });
   } finally {
     estado.batendo = false;
@@ -554,7 +591,7 @@ function esperarPontoNovo() {
 
 // ---------- notificação com os pontos de hoje ----------
 let janelaPontos = null;
-async function verPontos({ reler = true, titulo, aviso } = {}) {
+async function verPontos({ reler = true, titulo, aviso, foraDoAr = false } = {}) {
   janelaPontos?.close();
   const j = (janelaPontos = new BrowserWindow({
     width: 244, height: 60, show: false, frame: false, transparent: true, hasShadow: false, resizable: false,
@@ -565,9 +602,10 @@ async function verPontos({ reler = true, titulo, aviso } = {}) {
   await j.loadFile("ui/pontos.html").catch(() => {});
   const mandar = (p) => !j.isDestroyed() && j.webContents.send("pontos", p);
 
-  let ok = true;
+  let ok = !foraDoAr;
   if (reler && !manual()) {
-    mandar({ titulo: "Verificando os pontos…", linhas: [] });
+    const salvos = resumoDoDia(diaDeHoje(), minutosAgora(), cfgConta());
+    mandar({ titulo: "Verificando na Sólides…", linhas: salvos, aviso: salvos.length ? "Pontos salvos neste computador." : "" });
     ok = await atualizar();
     if (estado.precisaLogin) {
       if (!j.isDestroyed()) j.close();
@@ -575,14 +613,13 @@ async function verPontos({ reler = true, titulo, aviso } = {}) {
     }
   }
   const doDia = resumoDoDia(diaDeHoje(), minutosAgora(), cfgConta());
-  const lido = estado.lidoEm ? new Date(estado.lidoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "nunca";
   mandar({
-    titulo: titulo || (doDia.length ? "Pontos de hoje" : "Nenhum ponto hoje") + (manual() && maisDeUma() ? `: ${empresa().nome}` : ""),
+    titulo: titulo || (!ok ? motivo() : doDia.length ? "Pontos de hoje" : "Nenhum ponto hoje") + (manual() && maisDeUma() ? `: ${empresa().nome}` : ""),
     linhas: doDia,
     ...saldos(diasVistos(), hoje(), minutosAgora(), cfgConta()),
-    aviso: aviso ?? (ok ? "" : `Não consegui verificar agora. Última leitura: ${lido}`),
+    aviso: aviso ?? [ok ? "" : avisoForaDoAr(), avisoAguardando()].filter(Boolean).join(" "),
   });
-  setTimeout(() => !j.isDestroyed() && j.close(), 10000);
+  setTimeout(() => !j.isDestroyed() && j.close(), ok ? 10000 : 20000); // mais tempo para ler o aviso
 }
 ipcMain.on("fechar-pontos", () => janelaPontos?.close());
 ipcMain.on("tamanho-pontos", (_, altura) => {
@@ -638,7 +675,7 @@ function menuManual() {
 }
 ipcMain.on("menu", () =>
   Menu.buildFromTemplate([
-    ...(versaoNova ? [{ label: `Atualizar para ${versaoNova}…`, click: () => shell.openExternal(BAIXAR) }, { type: "separator" }] : []),
+    ...(versaoNova ? [{ label: `Atualizar para ${versaoNova}…`, enabled: baixando == null, click: instalarVersao }, { type: "separator" }] : []),
     ...(manual() ? menuManual() : [{ label: "Abrir tela de ponto no Chrome", click: baterPontoNoChrome }]),
     { label: "Ver pontos de hoje", click: () => verPontos() },
     { label: `Abrir ${path.basename(arqTxt())}`, enabled: fs.existsSync(arqTxt()), click: () => shell.openPath(arqTxt()) },
@@ -680,7 +717,7 @@ async function procurarVersao({ pedido = false } = {}) {
   let { data, versao } = lerJson("atualizacao.json", {});
   if (pedido || data !== hoje()) {
     try {
-      versao = await ultimaVersao((url, op) => net.fetch(url, op));
+      ({ versao } = await ultimaVersao((url, op) => net.fetch(url, op)));
       gravarJson("atualizacao.json", { data: hoje(), versao });
     } catch {
       // sem internet: tenta de novo na próxima hora
@@ -694,7 +731,33 @@ async function procurarVersao({ pedido = false } = {}) {
   if (versao === versaoNova && !pedido) return;
   versaoNova = versao;
   enviar();
-  notificar(`Relógio de Ponto ${versao} disponível`, "Clique para baixar. Seus dados continuam.", () => shell.openExternal(BAIXAR));
+  notificar(`Relógio de Ponto ${versao} disponível`, "Clique para atualizar. Seus dados continuam.", instalarVersao);
+}
+
+let baixando = null; // porcentagem
+const pastaBaixados = () => path.join(app.getPath("userData"), "atualizacao");
+async function instalarVersao() {
+  if (baixando != null) return;
+  if (!app.isPackaged) return void shell.openExternal(BAIXAR);
+  baixando = 0;
+  enviar();
+  try {
+    const buscar = (url, op) => net.fetch(url, op);
+    const nova = await ultimaVersao(buscar);
+    if (!maisNova(nova.versao, app.getVersion())) throw new Error("não há versão mais nova");
+    const arquivo = await baixar(nova, pastaBaixados(), buscar, (n) => (baixando = n));
+    while (estado.batendo) await new Promise((r) => setTimeout(r, 500)); // nunca fecha no meio de um ponto
+    if (LINUX) {
+      await instalarLinux(arquivo, process.execPath);
+      app.relaunch({ execPath: process.execPath, args: semTela(process.argv.slice(1)) });
+    } else await instalarWindows(arquivo);
+    app.quit();
+  } catch (e) {
+    baixando = null;
+    enviar();
+    anotarSessao(`atualizacao: ${e.message}`);
+    notificar("Não consegui atualizar", "O relógio continua funcionando. Clique para baixar pelo navegador.", () => shell.openExternal(BAIXAR));
+  }
 }
 
 // ---------- início ----------
@@ -716,11 +779,14 @@ app.whenReady().then(async () => {
   carregarDias();
   setInterval(tique, 1000);
   if (app.isPackaged) {
+    limparSobras(pastaBaixados(), process.execPath);
     setTimeout(() => procurarVersao(), 10000);
     setInterval(() => procurarVersao(), 3600000); // só vai à internet uma vez por dia
   }
+  // Enquanto o histórico estiver fora do ar ou atrasado, tenta de novo sozinho.
+  setInterval(() => (estado.erro || Object.keys(locais).length) && !manual() && !estado.precisaLogin && !estado.batendo && atualizar(), 10 * 60000);
   if (process.env.RELOGIO_TESTE)
-    return require("./test/visual")({ timer, estado, hoje, tique, mudarLateral, verPontos, abrirConfig, abrirCorrigir, abrirHistorico, procurarVersao, janelaPontos: () => janelaPontos, hora: (h) => (horaDeTeste = h) });
+    return require("./test/visual")({ timer, estado, hoje, tique, mudarLateral, verPontos, abrirConfig, abrirCorrigir, abrirHistorico, procurarVersao, baterPonto, janelaPontos: () => janelaPontos, hora: (h) => (horaDeTeste = h) });
   if (!manual() && !fs.existsSync(arqTxt()) && estado.dias.length) fs.writeFileSync(arqTxt(), gerarTxt(estado.dias));
   if (!manual() && !lerSegredo("conta.bin")) abrirConta(); // primeiro uso
   await restaurarSessao(); // sem leitura automática: só busca os pontos quando a pessoa clica
