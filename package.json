@@ -1,6 +1,6 @@
 {
   "name": "relogio-ponto",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Relógio de ponto que mostra a hora de almoçar e de sair, com a Sólides ou no modo manual",
   "main": "main.js",
