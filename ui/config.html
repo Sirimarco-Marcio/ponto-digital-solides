@@ -7,18 +7,36 @@
   body { font: 14px "Segoe UI", sans-serif; margin: 0; padding: 20px 24px; color: #1c1c21; background: #fff; }
   .campo { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
   .marcar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  [hidden] { display: none !important; }
+  .empresa { margin: 0 0 12px; padding: 14px 14px 2px; border: 1px solid #dcdce2; border-radius: 8px; }
+  .campo .nome { width: 200px; }
+  .dias { display: flex; justify-content: space-between; margin-bottom: 12px; }
+  .dias label { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
   .inicio { margin: 0 0 16px; }
   small { display: block; margin: 0 0 14px; font-size: 12px; line-height: 16px; color: #5c5c66; }
   .campo input, .campo select { width: 110px; box-sizing: border-box; padding: 7px 8px; font: inherit; border: 1px solid #8b8b95; border-radius: 6px; }
   .campo input:disabled { color: #8b8b95; background: #f1f1f4; border-color: #c9c9d1; }
   button { padding: 9px 16px; font: inherit; font-weight: 600; color: #fff; background: #82297e; border: 0; border-radius: 6px; }
+  .leve { padding: 7px 12px; font-weight: 400; color: #1c1c21; background: #ececf0; }
+  .empresa .leve { margin-bottom: 12px; }
+  #mais { margin-bottom: 18px; }
   #erro { color: #b42318; margin: 10px 0 0; line-height: 1.4; }
 </style>
 <form id="form" novalidate>
+  <label class="campo">Bater o ponto <select id="modo"><option value="solides">Na Sólides</option><option value="manual">Manual</option></select></label>
+  <div id="soSolides">
   <label class="marcar"><input id="seguirSolides" type="checkbox"> Usar a jornada que a Sólides informa</label>
   <small>Desmarque para definir as horas você mesmo. Vale para hoje; os dias anteriores usam o saldo da Sólides.</small>
+  </div>
+  <div id="soManual" hidden>
+    <small>Os pontos ficam só neste computador. Nada é enviado.</small>
+    <div id="empresas"></div>
+    <button id="mais" class="leve" type="button">Adicionar empresa</button>
+  </div>
+  <div id="soSolides2">
   <label class="campo">Horas de trabalho por dia <input id="jornada" type="time"></label>
   <label class="campo">Tempo de almoço <input id="almoco" type="time"></label>
+  </div>
   <label class="campo">Sair para almoçar até <input id="limiteAlmoco" type="time"></label>
   <label class="campo">Avisar antes (minutos) <input id="avisos" autocomplete="off" placeholder="5, 3, 1"></label>
   <label class="campo">Esconder na lateral após (s) <input id="recolher" type="number" min="5" max="3600"></label>
@@ -27,7 +45,7 @@
     <label class="campo">Modo de tela <select id="tela"><option value="auto">Automático</option><option value="x11">X11</option><option value="wayland">Wayland</option></select></label>
     <small>Mudar reabre o relógio. No Wayland puro, ele não consegue ficar por cima, vibrar nem se esconder na lateral.</small>
   </div>
-  <button>Salvar</button>
+  <button id="salvar">Salvar</button>
   <p id="erro" role="alert"></p>
 </form>
 <script src="config.js"></script>

@@ -34,13 +34,14 @@ relogio.aoMudar((e) => {
     : "nunca";
   el("rotulo").textContent = rotulo;
   el("tempo").textContent = tempo;
-  el("rodape").textContent = e.batendo ? "Batendo ponto…" : e.lendo ? "Lendo…" : e.precisaLogin ? "Clique para entrar" : e.erro ? "Falha ao ler" : !e.lidoEm ? "Ainda não leu" : e.lidoHoje ? `Lido às ${lido}` : `Lido em ${lido}`;
-  el("textos").title = `Última leitura: ${lido}${e.erro ? `\n${e.erro}` : ""}`;
+  el("rodape").textContent = e.batendo ? "Batendo ponto…" : e.lendo ? "Lendo…" : e.precisaLogin ? "Clique para entrar" : e.erro ? "Falha ao ler" : e.empresa ? e.empresa : !e.lidoEm ? "Ainda não leu" : e.lidoHoje ? `Lido às ${lido}` : `Lido em ${lido}`;
+  el("textos").title = e.empresa ? `${e.empresa}\nPontos anotados só neste computador` : `Última leitura: ${lido}${e.erro ? `\n${e.erro}` : ""}`;
   el("caixa").className = e.precisaLogin || e.erro ? "alerta" : "";
 
   document.body.className = e.recolhido ? "recolhido" : e.grande ? "grande" : "";
   el("mini").textContent = mini;
   el("tira").className = e.lado;
+  el("nova").hidden = !e.versaoNova;
 
   const [emoji, nome] = e.batendo ? ["⏳", "registrando"] : EMOJI[e.lidoHoje ? e.proximo : "desconhecido"];
   if (el("ponto").textContent !== emoji) el("ponto").textContent = emoji;

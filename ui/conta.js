@@ -6,3 +6,6 @@ document.getElementById("form").addEventListener("submit", async (ev) => {
   });
   document.getElementById("erro").textContent = erro || "";
 });
+document.getElementById("manual").addEventListener("click", async () => {
+  document.getElementById("erro").textContent = (await relogio.usarManual()) || "";
+});
