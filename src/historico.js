@@ -7,6 +7,17 @@ function juntarDias(antigos, novos) {
   return [...mapa.values()].sort((a, b) => a.data.localeCompare(b.data));
 }
 
+// A leitura "deu certo" mas veio sem o que já se sabia: a página mudou de formato.
+function mudouAPagina(antigos, novos) {
+  const datas = new Set(antigos.map((d) => d.data));
+  const emComum = novos.filter((d) => datas.has(d.data));
+  const lidos = new Set(emComum.map((d) => d.data));
+  const antes = antigos.filter((d) => lidos.has(d.data));
+  // Um dia só não prova nada: o RH pode ter apagado o ponto dele.
+  const sumiu = (tem) => antes.filter(tem).length > 1 && !emComum.some(tem);
+  return sumiu((d) => d.pontos.length > 0) || sumiu((d) => d.previsto > 0);
+}
+
 function gerarTxt(dias) {
   const linhas = dias
     .filter((d) => d.pontos.length || d.previsto)
@@ -25,4 +36,4 @@ function gerarTxt(dias) {
   return linhas.join("\r\n") + "\r\n";
 }
 
-module.exports = { juntarDias, gerarTxt };
+module.exports = { juntarDias, mudouAPagina, gerarTxt };

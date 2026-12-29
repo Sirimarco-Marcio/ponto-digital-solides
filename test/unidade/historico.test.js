@@ -23,3 +23,6 @@ test("U37b um dia sem pontos, com outro ainda com pontos, não é mudança", () 
 test("U37b só um previsto zerado não é mudança", () => {
   assert.equal(mudouAPagina(antigos, [{ ...antigos[0], previsto: 0 }, antigos[1]]), false);
 });
+test("U37c RH apagou o único ponto que havia: não é mudança", () => {
+  assert.equal(mudouAPagina([dia("2026-12-29", 480, p(480, null))], [dia("2026-12-29", 480)]), false);
+});
