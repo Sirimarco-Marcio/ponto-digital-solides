@@ -10,9 +10,10 @@ const { linkDoArquivo, ARQUIVO } = require("./atualizacao");
 // Só devolve o caminho se o conteúdo bater com o SHA-256 que o GitHub publica para a versão.
 async function baixar({ versao, sha256 }, pasta, buscar, aoAndar = () => {}, parado = 30000) {
   if (!/^[0-9a-f]{64}$/.test(sha256 || "")) throw new Error("a versão não tem como ser conferida");
-  fs.rmSync(pasta, { recursive: true, force: true });
+  apagar(pasta); // o que outro programa estiver segurando, como o antivírus, fica para a próxima
   fs.mkdirSync(pasta, { recursive: true });
-  const destino = path.join(pasta, ARQUIVO);
+  const nossa = fs.mkdtempSync(path.join(pasta, "v"));
+  const destino = path.join(nossa, ARQUIVO);
   // Sem limite total: conexão lenta termina, conexão parada é cancelada.
   const corte = new AbortController();
   const desistiu = new Promise((_, falhou) => corte.signal.addEventListener("abort", () => falhou(corte.signal.reason)));
@@ -50,7 +51,7 @@ async function baixar({ versao, sha256 }, pasta, buscar, aoAndar = () => {}, par
     clearTimeout(prazo);
   }
   if (conta.digest("hex") !== sha256) {
-    fs.rmSync(destino, { force: true });
+    apagar(nossa);
     throw new Error("o arquivo baixado não confere");
   }
   return destino;

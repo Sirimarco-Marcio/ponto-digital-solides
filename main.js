@@ -1135,6 +1135,10 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const terminandoNaJanela = () => !!pendente && !pendente.janela.isDestroyed();
 const dependeDaPessoa = () => estado.batendo || terminandoNaJanela() || !!aposLogin || !!janelaPontos;
 
+const motivoDaFalha = (e) => (/net::|fetch|abort|timeout|parou/i.test(e.message) ? "Confira a internet e tente de novo."
+  : /^(EPERM|EACCES|EBUSY|EROFS)$/.test(e.code) ? "Não consegui gravar o arquivo neste computador."
+  : e.code === "ENOSPC" ? "Falta espaço no disco." : e.message);
+
 // O clique na notificação, no menu ou na tela já é o pedido para baixar.
 async function instalarVersao() {
   if (!app.isPackaged) {
@@ -1177,7 +1181,7 @@ async function instalarVersao() {
     instalando = false;
     gravar("atualizacao.json", { data: hoje(), versao });
     anotarSessao(`atualizacao: ${e.message}`);
-    mostrarEtapa({ etapa: "erro", versao, erro: /net::|fetch|abort|timeout|parou/i.test(e.message) ? "Confira a internet e tente de novo." : e.message });
+    mostrarEtapa({ etapa: "erro", versao, erro: motivoDaFalha(e) });
     enviar();
     // Com a tela fechada, o erro passaria sem ninguém ver.
     if (!telaAberta()) notificar("Não consegui atualizar", "O relógio continua funcionando. Clique para ver.", abrirAtualizacao);

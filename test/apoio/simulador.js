@@ -31,7 +31,7 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
   Object.assign(s, { github: { tag: "v1.2.2", falha: false, ...github }, downloads: [], instalacoes: 0, saidas: 0, telas: [], avisosClicaveis: [] });
   const falsoInstalar = {
     baixar: (nova, pasta, buscar, aoAndar) => new Promise((concluir, falhar) =>
-      s.downloads.push({ andar: aoAndar, concluir: () => concluir(path.join(pasta, "pacote-falso")), falhar: (m) => falhar(new Error(m)) })),
+      s.downloads.push({ andar: aoAndar, concluir: () => concluir(path.join(pasta, "pacote-falso")), falhar: (m) => falhar(typeof m === "string" ? new Error(m) : m) })),
     instalarWindows: async () => void s.instalacoes++,
     instalarLinux: async () => void s.instalacoes++,
     limparSobras() {},

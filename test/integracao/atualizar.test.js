@@ -206,3 +206,10 @@ cenario("I53 ponto recusado com o download pronto: o aviso fica na tela o tempo 
   await s.passar(7000);
   assert.deepEqual([s.instalacoes, s.saidas], [1, 1]);
 });
+
+cenario("I57 o computador não deixa gravar o download: diz isso, sem código de erro", empacotado, async (s) => {
+  await peloAviso(s);
+  s.downloads[0].falhar(Object.assign(new Error("EPERM, Permission denied: \\\\?\\C:\\pasta"), { code: "EPERM" }));
+  await s.passar(1100);
+  assert.equal(s.tela().erro, "Não consegui gravar o arquivo neste computador.");
+});
