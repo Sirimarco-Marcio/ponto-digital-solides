@@ -14,7 +14,7 @@ const TELAS = {
     titulo: `A versão ${versao} está pronta`,
     texto: naSolides ? "Termine o ponto e feche a janela da Sólides para eu instalar." : "Vou instalar assim que você terminar o ponto.", barra: 100,
   }),
-  instalando: () => ({ titulo: "Instalando", texto: "O relógio vai fechar e abrir de novo sozinho em alguns segundos.", barra: null }),
+  instalando: () => ({ titulo: "Instalando", texto: "O relógio vai fechar e abrir de novo sozinho em até 1 minuto.", barra: null }),
   // Com versão, o erro foi ao baixar ou instalar; sem ela, foi na procura.
   erro: ({ versao, erro }) => (versao
     ? { titulo: "Não consegui atualizar", texto: "O relógio continua funcionando.", erro, botoes: [["instalar", "Tentar de novo"], ["navegador", "Baixar pelo navegador"]] }
