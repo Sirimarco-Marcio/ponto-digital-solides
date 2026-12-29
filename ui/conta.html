@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+<title>Entrar na Sólides</title>
+<style>
+  body { font: 14px "Segoe UI", sans-serif; margin: 0; padding: 20px 24px; color: #1c1c21; background: #fff; }
+  p { margin: 0 0 14px; line-height: 1.4; }
+  label { display: block; margin-bottom: 12px; }
+  input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font: inherit; border: 1px solid #8b8b95; border-radius: 6px; }
+  button { padding: 9px 16px; font: inherit; font-weight: 600; color: #fff; background: #82297e; border: 0; border-radius: 6px; }
+  #erro { color: #b42318; margin: 10px 0 0; }
+</style>
+<form id="form">
+  <p>Fica guardado só neste computador, criptografado pelo sistema.</p>
+  <label>Código do empregador <input id="codigo" autofocus autocomplete="off"></label>
+  <label>PIN <input id="pin" type="password" autocomplete="off"></label>
+  <button>Salvar e entrar</button>
+  <p id="erro" role="alert"></p>
+</form>
+<script src="conta.js"></script>
+</html>

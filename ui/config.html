@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+<title>Configurações do relógio</title>
+<style>
+  body { font: 14px "Segoe UI", sans-serif; margin: 0; padding: 20px 24px; color: #1c1c21; background: #fff; }
+  .campo { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+  .marcar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .inicio { margin: 0 0 16px; }
+  small { display: block; margin: 0 0 14px; font-size: 12px; line-height: 16px; color: #5c5c66; }
+  .campo input { width: 110px; box-sizing: border-box; padding: 7px 8px; font: inherit; border: 1px solid #8b8b95; border-radius: 6px; }
+  .campo input:disabled { color: #8b8b95; background: #f1f1f4; border-color: #c9c9d1; }
+  button { padding: 9px 16px; font: inherit; font-weight: 600; color: #fff; background: #82297e; border: 0; border-radius: 6px; }
+  #erro { color: #b42318; margin: 10px 0 0; line-height: 1.4; }
+</style>
+<form id="form" novalidate>
+  <label class="marcar"><input id="seguirSolides" type="checkbox"> Usar a jornada que a Sólides informa</label>
+  <small>Desmarque para definir as horas você mesmo. Vale para hoje; os dias anteriores usam o saldo da Sólides.</small>
+  <label class="campo">Horas de trabalho por dia <input id="jornada" type="time"></label>
+  <label class="campo">Tempo de almoço <input id="almoco" type="time"></label>
+  <label class="campo">Sair para almoçar até <input id="limiteAlmoco" type="time"></label>
+  <label class="campo">Avisar antes (minutos) <input id="avisos" autocomplete="off" placeholder="5, 3, 1"></label>
+  <label class="campo">Esconder na lateral após (s) <input id="recolher" type="number" min="5" max="3600"></label>
+  <label class="marcar inicio"><input id="iniciarSozinho" type="checkbox"> Iniciar junto com o computador</label>
+  <button>Salvar</button>
+  <p id="erro" role="alert"></p>
+</form>
+<script src="config.js"></script>
+</html>
