@@ -1,0 +1,350 @@
+// Carrega o main.js de verdade com um Electron de mentira e o relógio do teste (mock.timers).
+require("./sem-rede");
+const { mock } = require("node:test");
+const { EventEmitter } = require("node:events");
+const Module = require("node:module");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { SITE, pagina, registrar, dataDe, horaDe } = require("./solides-falsa");
+
+const RAIZ = path.resolve(__dirname, "../..");
+const MAIN = path.join(RAIZ, "main.js");
+const BATER = path.join(RAIZ, "src", "bater.js");
+
+const novaPasta = () => fs.mkdtempSync(path.join(os.tmpdir(), "relogio-teste-"));
+// setImmediate fica de verdade: é com ele que as promessas pendentes assentam.
+const assentar = async (voltas = 20) => {
+  for (let i = 0; i < voltas; i++) await new Promise((r) => setImmediate(r));
+};
+
+async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = true, agora = "2026-12-29T08:00:00", solides = {}, bater, presos = [] } = {}) {
+  solides = Object.assign(solides, { dias: {}, previsto: "08:00", modo: "ok", adiantado: 0, html: null, semData: false, ...solides });
+  if (conta) fs.writeFileSync(path.join(pasta, "conta.bin"), JSON.stringify({ codigo: "0000", pin: "1111" }));
+  const gravar = (nome, v) => fs.writeFileSync(path.join(pasta, nome), typeof v === "string" ? v : JSON.stringify(v));
+  if (config) gravar("config.json", config);
+  for (const [nome, v] of Object.entries(arquivos)) gravar(nome, v);
+
+  const s = { pasta, solides, cliques: 0, logins: 0, pedidos: 0, tentativas: 0, spawns: 0, notificacoes: [], baloes: [], erros: [] };
+  let pulo = 0; // quanto o relógio do PC foi mexido; os temporizadores não sentem
+  let Falso; // o Date do mock.timers, sem o pulo
+
+  // Arquivo que existe mas não abre, como quando um antivírus o segura.
+  const lerReal = fs.readFileSync;
+  const trancados = new Set(presos.map((n) => path.join(pasta, n)));
+  fs.readFileSync = (p, ...resto) => {
+    if (trancados.has(String(p))) throw Object.assign(new Error("EBUSY: arquivo preso"), { code: "EBUSY" });
+    return lerReal(p, ...resto);
+  };
+  s.soltar = () => trancados.clear();
+
+  const falhou = (e) => s.erros.push(e?.message || String(e));
+  // Nenhum programa abre de verdade (o Chrome da pessoa, por exemplo).
+  const programa = () => {
+    s.spawns++;
+    return { unref() {}, on() {}, once() {} };
+  };
+  const inicio = new Date(agora).getTime();
+  let app; // a instância aberta agora
+
+  const doServidor = () => new Date(Date.now() + solides.adiantado);
+  s.registrar = (hora, data) => registrar(solides.dias, data || dataDe(doServidor()), hora || horaDe(doServidor()));
+
+  async function buscar() {
+    s.pedidos++;
+    await assentar(2); // rede de verdade não responde no mesmo tique: a janela fechada avisa antes
+    if (solides.modo === "falha") throw new Error("net::ERR_INTERNET_DISCONNECTED");
+    if (solides.modo === "503") return { ok: false, status: 503, url: SITE, headers: cabecalhos(), text: async () => "" };
+    const html = solides.modo === "login" ? '<input name="x:codigoEmpregador">'
+      : solides.modo === "sem-tabela" ? "<h1>Erro inesperado</h1>"
+      : solides.html ?? pagina(solides.dias, dataDe(doServidor()), solides.previsto);
+    return { ok: true, status: 200, url: `${SITE}/Tangerino/pages/apropriacao-horas`, headers: cabecalhos(), text: async () => html };
+  }
+  const cabecalhos = () => {
+    const data = solides.semData ? null : doServidor().toUTCString();
+    return { get: (nome) => (nome.toLowerCase() === "date" ? data : null) };
+  };
+
+  function electron(inst) {
+    class Janela extends EventEmitter {
+      constructor(o = {}) {
+        super();
+        this.o = o;
+        this.destruida = false;
+        this.fechando = false;
+        this.visivel = o.show !== false;
+        this.limites = { x: o.x ?? 0, y: o.y ?? 0, width: o.width, height: o.height };
+        this.url = "";
+        this.tela = "login";
+        const wc = (this.webContents = new EventEmitter());
+        wc.isDestroyed = () => this.destruida;
+        wc.send = (canal, v) => {
+          this.viva();
+          if (inst.morta) return;
+          if (canal === "estado") inst.estado = v;
+          if (canal === "pontos" && v.titulo !== "Verificando na Sólides…") s.baloes.push({ ...v, janela: this });
+        };
+        wc.setWindowOpenHandler = () => {};
+        wc.reload = () => this.viva();
+        wc.getURL = () => (this.viva(), this.url);
+        wc.executeJavaScript = async () => (this.viva(), this.tela);
+        inst.janelas.push(this);
+      }
+      // Como no Electron: janela destruída recusa quase tudo.
+      viva() {
+        if (this.destruida) throw new TypeError("Object has been destroyed");
+      }
+      async loadFile() {
+        this.viva();
+        if (this.o.title === "Relógio de ponto") setImmediate(() => this.webContents.emit("did-finish-load"));
+      }
+      async loadURL(url) {
+        this.viva();
+        this.url = url;
+        if (this.o.title === "Sólides") s.logins++;
+      }
+      close() {
+        this.viva();
+        if (this.fechando) return;
+        this.fechando = true;
+        setImmediate(() => !inst.morta && this.destroy());
+      }
+      destroy() {
+        if (this.destruida) return;
+        this.destruida = true;
+        this.emit("closed");
+      }
+      isDestroyed() { return this.destruida; }
+      isVisible() { this.viva(); return this.visivel; }
+      show() { this.viva(); this.visivel = true; }
+      showInactive() { this.show(); }
+      hide() { this.viva(); this.visivel = false; }
+      setAlwaysOnTop() { this.viva(); }
+      focus() { this.viva(); }
+      reload() { this.viva(); }
+      getBounds() { this.viva(); return { ...this.limites }; }
+      setBounds(b) { this.viva(); this.limites = { ...this.limites, ...b }; }
+      getPosition() { this.viva(); return [this.limites.x, this.limites.y]; }
+    }
+    inst.Janela = Janela;
+    const tela = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+    const caminhos = { appData: path.join(pasta, "appData") };
+    return {
+      app: {
+        isPackaged: false,
+        commandLine: { appendSwitch() {} },
+        disableHardwareAcceleration() {},
+        getPath: (n) => caminhos[n] || pasta,
+        setPath: (n, v) => (caminhos[n] = v),
+        getAppPath: () => RAIZ,
+        getVersion: () => "1.2.1",
+        setAppUserModelId() {},
+        requestSingleInstanceLock: () => true,
+        on() {},
+        whenReady: () => Promise.resolve(),
+        relaunch() {}, quit() {}, exit() {},
+      },
+      BrowserWindow: Janela,
+      Menu: { buildFromTemplate: (t) => ((inst.itens = t), { popup() {} }) },
+      net: { fetch: async () => { throw new Error("teste tentou usar a rede"); } },
+      Notification: class {
+        constructor(o) { this.o = o; }
+        on() {}
+        show() { s.notificacoes.push({ title: this.o.title, body: this.o.body }); }
+      },
+      ipcMain: Object.assign(inst.ipc, {
+        handle: (c, f) => (inst.pedidos[c] = f),
+        removeHandler: (c) => delete inst.pedidos[c],
+      }),
+      powerMonitor: { on() {}, once() {}, removeListener() {} },
+      safeStorage: {
+        isEncryptionAvailable: () => true,
+        getSelectedStorageBackend: () => "teste",
+        encryptString: (t) => Buffer.from(t),
+        decryptString: (b) => b.toString(),
+      },
+      screen: {
+        getAllDisplays: () => [tela],
+        getPrimaryDisplay: () => tela,
+        getDisplayMatching: () => tela,
+        getCursorScreenPoint: () => ({ x: -100, y: -100 }),
+      },
+      session: {
+        fromPartition: () => ({
+          setPermissionRequestHandler() {},
+          fetch: (...a) => (inst.morta ? new Promise(() => {}) : buscar(...a)),
+          cookies: { get: async () => [], set: async () => {} },
+        }),
+      },
+      shell: { openExternal: async () => {}, openPath: async () => "", writeShortcutLink: () => true },
+    };
+  }
+
+  // Troca src/bater: conta os cliques em Registrar e deixa cada cenário decidir o que a Sólides faz.
+  const padrao = async (o) => {
+    o.aoClicar();
+    s.registrar();
+    return { tipo: "ok", msg: "", clicou: true };
+  };
+  const falsoBater = {
+    baterPonto: (o) => {
+      s.tentativas++;
+      return assentar(2).then(() => (s.bater || padrao)({ ...o, aoClicar: () => { s.cliques++; o.aoClicar?.(); } }));
+    },
+  };
+  s.bater = bater;
+
+  const carregar = Module._load;
+  async function abrir(quando) {
+    mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: quando });
+    Falso = Date;
+    globalThis.Date = class extends Falso {
+      constructor(...a) {
+        if (a.length) super(...a);
+        else super(Falso.now() + pulo);
+      }
+      static now() { return Falso.now() + pulo; }
+    };
+    const inst = (app = { morta: false, janelas: [], ipc: new EventEmitter(), pedidos: {}, estado: undefined, itens: [] });
+    const falso = electron(inst);
+    Module._load = function (pedido, pai, ...resto) {
+      if (pedido === "electron") return falso;
+      const doApp = pai?.filename === MAIN || pai?.filename?.startsWith(path.join(RAIZ, "src") + path.sep);
+      if (doApp && /^(node:)?child_process$/.test(pedido)) {
+        return { ...carregar.call(this, pedido, pai, ...resto), spawn: programa, exec: programa, execFile: programa };
+      }
+      if (pai && Module._resolveFilename(pedido, pai) === BATER) return falsoBater;
+      return carregar.call(this, pedido, pai, ...resto);
+    };
+    for (const id of Object.keys(require.cache)) if (id === MAIN || id.startsWith(path.join(RAIZ, "src") + path.sep)) delete require.cache[id];
+    process.env.RELOGIO_DADOS = pasta;
+    delete process.env.RELOGIO_TESTE;
+    require(MAIN);
+    await assentar();
+  }
+
+  // Erro solto no main.js entra em s.erros, para o teste falhar pelo comportamento e não no meio.
+  const ouvintes = ["unhandledRejection", "uncaughtException"].map((ev) => {
+    const antes = process.listeners(ev);
+    process.removeAllListeners(ev);
+    process.on(ev, falhou);
+    return [ev, antes];
+  });
+  // O relógio monotônico anda junto com o Date de mentira.
+  const agoraReal = performance.now;
+  performance.now = () => Falso.now() - inicio;
+
+  const remetente = () => ({ sender: s.baloes.at(-1)?.janela.webContents });
+  // Como no Electron, ninguém espera o que um ouvinte de ipcMain.on devolve.
+  const enviarIpc = async (canal, ...args) => {
+    for (const ouvinte of app.ipc.rawListeners(canal)) {
+      try {
+        ouvinte.call(app.ipc, remetente(), ...args)?.then?.(null, falhou);
+      } catch (e) {
+        falhou(e);
+      }
+    }
+    await assentar();
+  };
+  s.invocar = async (canal, ...args) => {
+    const r = await app.pedidos[canal]?.(remetente(), ...args);
+    await assentar();
+    return r;
+  };
+  // O PC é acertado (ou errado): a hora da Sólides continua a mesma.
+  s.pularRelogio = (ms) => {
+    pulo += ms;
+    solides.adiantado -= ms;
+  };
+
+  s.emoji = () => enviarIpc("bater-ponto");
+  s.escolher = (id) => enviarIpc("escolher", id);
+  s.fecharBalao = () => enviarIpc("fechar-pontos");
+  // Clique no corpo do relógio (grande, o primeiro clique só diminui).
+  s.ver = async () => {
+    if (app.estado?.grande) await enviarIpc("clique");
+    await enviarIpc("clique");
+  };
+  // Lê os pontos e espera passar a trava de 1 s.
+  s.ler = async () => {
+    await s.ver();
+    await s.passar(1100);
+  };
+  s.passar = async (ms) => {
+    const passo = ms > 60000 ? 5000 : 100;
+    for (let falta = ms; falta > 0; falta -= passo) {
+      mock.timers.tick(Math.min(passo, falta));
+      await assentar(4);
+    }
+    await assentar();
+  };
+  // Hora do relógio do PC.
+  s.irPara = (hora) => s.passar(new Date(`${dataDe(new Date())}T${hora}:00`) - Date.now());
+  s.balao = () => {
+    const p = s.baloes.at(-1);
+    if (!p) return { titulo: undefined, linhas: [], colunas: [], aviso: undefined, botoes: [], aberto: false };
+    const { janela, linhas = [], colunas = [], botoes = [], ...resto } = p;
+    return { ...resto, linhas, colunas, botoes, aberto: !janela.fechando && !janela.destruida };
+  };
+  s.estado = () => app.estado;
+  s.arquivo = (nome) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(pasta, nome), "utf8"));
+    } catch {
+      return undefined;
+    }
+  };
+  s.menu = async () => {
+    await enviarIpc("menu");
+    return app.itens;
+  };
+  s.login = async () => {
+    const j = app.janelas.findLast((x) => x.o.title === "Sólides" && !x.fechando && !x.destruida);
+    if (!j) return false;
+    if (solides.modo === "login") solides.modo = "ok";
+    j.tela = "dentro";
+    j.webContents.emit("did-finish-load");
+    await assentar(50);
+    return true;
+  };
+  s.recolher = async () => {
+    const item = (await s.menu()).find((i) => i.label === "Esconder na lateral");
+    item.click({ ...item, checked: true });
+    await assentar();
+  };
+  s.abrir = () => enviarIpc("mostrar");
+  s.janelaSite = () => app.janelas.findLast((x) => x.url.startsWith(SITE) && !x.fechando && !x.destruida);
+  s.novaJanela = () => new app.Janela({ title: "Sólides" });
+  s.fecharJanela = async (j) => {
+    j.close();
+    await assentar(50);
+  };
+  s.reiniciar = async () => {
+    const quando = Falso.now();
+    app.morta = true;
+    mock.timers.reset();
+    await abrir(quando);
+  };
+  s.fim = () => {
+    if (app) app.morta = true;
+    mock.timers.reset();
+    Module._load = carregar;
+    fs.readFileSync = lerReal;
+    performance.now = agoraReal;
+    for (const [ev, antes] of ouvintes) {
+      process.removeAllListeners(ev);
+      for (const f of antes) process.on(ev, f);
+    }
+    fs.rmSync(pasta, { recursive: true, force: true });
+  };
+
+  try {
+    await abrir(inicio);
+  } catch (e) {
+    s.fim();
+    throw e;
+  }
+  return s;
+}
+
+module.exports = { simular, novaPasta };
