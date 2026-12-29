@@ -40,10 +40,15 @@ function erroNaConfig(c) {
 
 const soCampos = (c) => Object.fromEntries(Object.keys(PADRAO).map((k) => [k, c?.[k] ?? PADRAO[k]]));
 
-// Arquivo antigo, incompleto ou estragado cai no padrão.
+// Arquivo antigo, incompleto ou estragado: só o campo ruim volta ao padrão.
 function completar(salvo) {
   const c = soCampos(salvo);
-  return erroNaConfig(c) ? { ...PADRAO } : c;
+  const vale = (campo, valor) => !erroNaConfig({ ...PADRAO, [campo]: valor });
+  // As empresas entram uma a uma: a inválida ou repetida fica de fora.
+  const boas = [];
+  for (const e of Array.isArray(c.empresas) ? c.empresas : []) if (vale("empresas", [...boas, e])) boas.push(e);
+  c.empresas = boas.length ? boas : PADRAO.empresas;
+  return Object.fromEntries(Object.entries(c).map(([k, v]) => [k, vale(k, v) ? v : PADRAO[k]]));
 }
 
 module.exports = { PADRAO, erroNaConfig, soCampos, completar };
