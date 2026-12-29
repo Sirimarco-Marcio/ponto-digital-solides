@@ -90,3 +90,10 @@ test("U16b o certo tem preferência sobre o incerto; incerto sozinho também é 
 test("U20b incerto de ontem que apareceu no histórico some", () => {
   assert.deepEqual(limpar({ [SEG]: [incerto(480)] }, [dia(SEG, p(480))], TER), {});
 });
+test("U47 a hora que já confirmou um ponto não confirma outro na leitura seguinte", () => {
+  const online = [dia(TER, p(480))];
+  const depois = limpar({ [TER]: [certo(480, []), incerto(487, [])] }, online, TER);
+  assert.deepEqual(depois[TER].map((x) => x.h), [487]);
+  assert.deepEqual(limpar(depois, online, TER)[TER].map((x) => x.h), [487], "continua em dúvida");
+  assert.deepEqual(limpar(depois, [dia(TER, p(480, 487))], TER), {});
+});
