@@ -2,7 +2,7 @@ require("../apoio/sem-rede");
 const assert = require("node:assert/strict");
 const { cenario, ponto, naSolides, motivos, ids } = require("../apoio/cenario");
 
-const com = (hora, ...pontos) => () => ({ agora: `2026-12-29T${hora}:00`, solides: { dias: { "2026-12-29": pontos } } });
+const com = (hora, ...pontos) => () => ({ agora: `2026-12-29T${hora}:00`, solides: { dias: { "2026-12-29": structuredClone(pontos) } } });
 const manha = ["08:00", "12:00", "TRABALHANDO"];
 const aberto = (h) => [h, "", "TRABALHANDO"];
 const fechado = com("16:00", manha, ["13:00", "15:00", "TRABALHANDO"]);
