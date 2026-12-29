@@ -1,0 +1,149 @@
+# Relógio de Ponto
+
+Um relógio pequeno que fica na tela do computador (Windows ou Linux), lê os seus pontos na Sólides (Tangerino) e mostra quanto falta para almoçar, voltar e ir embora. Também bate o ponto com um clique.
+
+> Projeto pessoal, sem ligação com a Sólides. O ponto batido por aqui é um **registro oficial**, igual ao do site. Confira se a sua empresa permite antes de usar.
+
+## Instalar no Windows
+
+Precisa de Windows 10 ou 11, de 64 bits.
+
+1. Baixe o [Instalar-Relogio-de-Ponto.exe](https://github.com/Sirimarco-Marcio/ponto-digital-solides/releases/latest/download/Instalar-Relogio-de-Ponto.exe).
+2. Abra o arquivo. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital, que é paga.
+3. Escolha a pasta e as opções: iniciar junto com o Windows e ícone na área de trabalho.
+
+Não precisa de senha de administrador.
+
+## Instalar no Linux
+
+Precisa de um computador de 64 bits (x86_64) com ambiente gráfico. Testado no Fedora. No terminal:
+
+1. Baixe:
+   ```bash
+   curl -fLO https://github.com/Sirimarco-Marcio/ponto-digital-solides/releases/latest/download/relogio-de-ponto-linux.tar.gz
+   ```
+2. Extraia na pasta que quiser. Aqui, `~/.local/share/relogio-ponto`:
+   ```bash
+   mkdir -p ~/.local/share/relogio-ponto
+   tar -xzf relogio-de-ponto-linux.tar.gz -C ~/.local/share/relogio-ponto --strip-components=1
+   ```
+3. Abra:
+   ```bash
+   ~/.local/share/relogio-ponto/relogio-ponto &
+   ```
+4. Se quiser, crie o ícone no menu de aplicativos:
+   ```bash
+   mkdir -p ~/.local/share/applications
+   cat > ~/.local/share/applications/relogio-ponto.desktop <<EOF
+   [Desktop Entry]
+   Type=Application
+   Name=Relógio de Ponto
+   Exec=$HOME/.local/share/relogio-ponto/relogio-ponto
+   Icon=$HOME/.local/share/relogio-ponto/resources/icone.png
+   Categories=Utility;
+   EOF
+   ```
+
+Para iniciar junto com o computador, marque a opção em **Configurações…** depois de abrir.
+
+## Primeiro uso
+
+1. O relógio abre pedindo o **código do empregador** e o **PIN**, os mesmos que você usa na Sólides.
+2. A página da Sólides abre com os dados preenchidos. Clique em **Acessar**.
+3. Pronto. O relógio passa a mostrar o seu dia.
+
+Quando a sessão da Sólides vencer, aparece "Clique para entrar". É só clicar e repetir o passo 2.
+
+## Usar
+
+| O que fazer | O que acontece |
+|---|---|
+| Clicar no **relógio** | Lê os pontos na Sólides e mostra os de hoje, o que falta e o saldo |
+| Clicar no **emoji** | **Bate o ponto na hora**, sem pedir confirmação |
+| Arrastar | Muda o relógio de lugar |
+| Botão direito | Abre o menu |
+
+O emoji mostra qual é o próximo ponto:
+
+| Emoji | Próximo ponto |
+|---|---|
+| 🏢 | Chegada |
+| 🍽️ | Saída para o almoço |
+| 💻 | Volta do almoço |
+| 🏠 | Ir embora |
+| 😴 | Os pontos do dia já foram batidos |
+| ⏰ | Ainda não leu os pontos de hoje |
+
+Depois de bater um ponto, ele espera 5 minutos para aceitar outro. Isso evita registro repetido por engano.
+
+### Cores
+
+- **Manhã:** começa verde e fica vermelha na metade da jornada, a hora de almoçar.
+- **Almoço:** começa verde e fica vermelho na hora de voltar.
+- **Tarde:** começa vermelha e fica verde na hora de sair. Depois disso, volta ao vermelho em 30 minutos de extra.
+
+O relógio vibra quando faltam 5, 3 e 1 minuto, e fica grande quando dá a hora.
+
+![Todos os estados do relógio](docs/estados.png)
+
+### Hora extra
+
+**Semana** (desde segunda) e **Acumulado** contam até o dia anterior. O dia de hoje só entra quando você completa a jornada ou bate todos os pontos.
+
+### Esconder na lateral
+
+No menu, marque **Esconder na lateral**. O relógio vira uma tira na borda da tela e abre quando você passa o mouse. Sem uso, ele se esconde de novo.
+
+## Configurações
+
+Botão direito > **Configurações…**
+
+![Tela de configurações](docs/configuracoes.png)
+
+- **Horas de trabalho por dia:** por padrão, a jornada que a Sólides informa. Desmarque a primeira opção para definir outra. Vale só para o dia de hoje.
+- **Tempo de almoço:** use `00:00` se você não tira almoço.
+- **Sair para almoçar até:** o limite que dispara o aviso.
+- **Avisar antes:** os minutos em que ele vibra, separados por vírgula.
+- **Esconder na lateral após:** segundos sem uso.
+- **Iniciar junto com o computador.**
+
+## Seus dados
+
+- Tudo fica no seu computador, em `%APPDATA%\relogio-ponto` (Windows) ou `~/.config/relogio-ponto` (Linux). O programa só conversa com a Sólides.
+- O código, o PIN e a sessão são criptografados pelo sistema e só abrem no seu usuário.
+- Seus pontos ficam também em `pontos.txt`, nessa mesma pasta. Para abrir: botão direito > **Abrir pontos.txt**.
+- A Sólides pode pedir localização e câmera ao bater o ponto. O programa libera as duas só para ela.
+
+## Atualizar e desinstalar
+
+**Windows**
+- **Atualizar:** baixe o instalador novo e instale por cima.
+- **Desinstalar:** em Configurações do Windows > Aplicativos > Relógio de Ponto.
+
+**Linux**
+- **Atualizar:** feche o relógio e repita os passos 1 a 3.
+- **Desinstalar:** feche o relógio e apague a pasta do programa e os atalhos:
+  ```bash
+  rm -rf ~/.local/share/relogio-ponto
+  rm -f ~/.local/share/applications/relogio-ponto.desktop ~/.config/autostart/relogio-ponto.desktop
+  ```
+
+Nos dois casos, seus dados continuam. Para apagar também, exclua a pasta de dados indicada acima.
+
+## Se algo der errado
+
+- **"Falha ao ler":** passe o mouse no relógio para ver o motivo. Costuma ser internet ou o site da Sólides fora do ar.
+- **"Não sei se registrou":** confira na Sólides antes de bater de novo.
+- **A empresa só aceita o ponto pelo Chrome:** botão direito > **Abrir tela de ponto no Chrome**.
+
+## Para quem programa
+
+Precisa do Node.js 22 ou mais novo.
+
+```
+npm install
+npm start            # abre o relógio
+npm test             # testes das contas e da leitura da página
+npm run instalador   # no Windows: gera dist/Instalar-Relogio-de-Ponto.exe
+npm run pacote:linux # no Linux: gera dist/relogio-de-ponto-linux.tar.gz
+```
