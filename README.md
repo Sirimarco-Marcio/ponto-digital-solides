@@ -145,7 +145,7 @@ Botão direito > **Configurações…**
 
 ## Atualizar e desinstalar
 
-Quando sai uma versão nova, aparecem uma notificação e um ponto verde no relógio. Clique com o botão direito > **Atualizar para…**. A atualização entra por cima e não apaga nada.
+Quando sai uma versão nova, aparecem uma notificação e um ponto verde no relógio. Clique com o botão direito > **Atualizar para…**. A atualização entra por cima e não apaga nada. Para conferir na hora: botão direito > **Procurar atualização**.
 
 **Windows**
 - **Atualizar:** baixe o instalador novo e instale por cima.
