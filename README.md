@@ -145,7 +145,7 @@ Botão direito > **Configurações…**
 
 ## Atualizar e desinstalar
 
-Quando sai uma versão nova, aparecem uma notificação e um ponto verde no relógio. Clique com o botão direito > **Atualizar para…**. A atualização entra por cima e não apaga nada. Para conferir na hora: botão direito > **Procurar atualização**.
+Quando sai uma versão nova, aparecem uma notificação e um ponto verde no relógio. Clique com o botão direito > **Atualizar para…**. O relógio baixa a versão nova, confere o arquivo, instala por cima e reabre sozinho, sem apagar nada (até a 1.1.1, ele abre o download no navegador). Para conferir na hora: botão direito > **Procurar atualização**.
 
 **Windows**
 - **Atualizar:** baixe o instalador novo e instale por cima.
@@ -163,7 +163,7 @@ Nos dois casos, seus dados continuam. Para apagar também, exclua a pasta de dad
 
 ## Se algo der errado
 
-- **"Falha ao ler":** passe o mouse no relógio para ver o motivo. Costuma ser internet ou o site da Sólides fora do ar.
+- **"Histórico da Sólides fora do ar":** o relógio mostra os pontos salvos no computador e tenta de novo a cada 10 minutos. Dá para bater ponto normalmente: o ponto confirmado fica guardado aqui até aparecer no histórico.
 - **"Não sei se registrou":** confira na Sólides antes de bater de novo.
 - **A empresa só aceita o ponto pelo Chrome:** botão direito > **Abrir tela de ponto no Chrome**.
 
