@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
-const { maisNova, ultimaVersao, ARQUIVO } = require("../../src/atualizacao");
+const { maisNova, ultimaVersao, versaoAnterior, ARQUIVO } = require("../../src/atualizacao");
 const { baixar } = require("../../src/instalar");
 
 test("compara versões por número, não por texto", () => {
@@ -16,6 +16,19 @@ test("lê a última tag e recusa resposta estranha", async () => {
   assert.deepEqual(await ultimaVersao(buscar(true, "v1.2.3")), { versao: "1.2.3", sha256: "abc" });
   await assert.rejects(ultimaVersao(buscar(false)), /403/);
   await assert.rejects(ultimaVersao(buscar(true, "<b>")), /padrão/);
+});
+test("U53 a versão anterior é a mais nova abaixo da atual, publicada e com arquivo para este sistema", async () => {
+  const v = (tag_name, resto = {}) => ({ tag_name, draft: false, prerelease: false, assets: [{ name: ARQUIVO, digest: `sha256:${tag_name}` }], ...resto });
+  const buscar = (lista, ok = true) => async () => ({ ok, status: 403, json: async () => lista });
+  const todas = [v("v1.10.0"), v("v1.4.1", { draft: true }), v("v1.4.0", { prerelease: true }), v("v1.3.9", { assets: [] }), v("teste"), v("v1.2.9"), v("v1.3.8"), v("v1.2.10")];
+  assert.deepEqual(await versaoAnterior(buscar(todas), "1.5.0"), { versao: "1.3.8", sha256: "v1.3.8" });
+  assert.deepEqual(await versaoAnterior(buscar(todas), "1.3.8"), { versao: "1.2.10", sha256: "v1.2.10" });
+  assert.equal(await versaoAnterior(buscar([v("v1.2.4")]), "1.2.4"), null, "a própria versão não é anterior");
+  await assert.rejects(versaoAnterior(buscar([], false), "1.2.4"), /403/);
+});
+test("U54 não volta para antes da 1.2.3", async () => {
+  const buscar = async () => ({ ok: true, json: async () => ["v1.2.2", "v1.2.1"].map((tag_name) => ({ tag_name, assets: [{ name: ARQUIVO, digest: "sha256:a" }] })) });
+  assert.equal(await versaoAnterior(buscar, "1.2.4"), null);
 });
 test("só aceita o download se o conteúdo conferir", async () => {
   const pasta = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "relogio-")), "baixados");

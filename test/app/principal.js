@@ -405,6 +405,30 @@ async function rodar() {
       botoes: ["Tentar de novo", "Baixar pelo navegador"],
     });
     janela("atualizar").close();
+    await ate(() => !janela("atualizar"), "a janela fechar", 5000);
+  });
+
+  await caso("A27", "tela de voltar uma versão: textos e botões dentro da janela", async () => {
+    ipcMain.emit("menu");
+    menu.find((i) => i.label === "Voltar uma versão…").click();
+    await ate(() => janela("atualizar"), "a janela de atualização", 5000);
+    await mostra("sem internet", null, { titulo: "Não consegui voltar de versão", textos: ["Confira a internet e tente de novo."], botoes: ["Tentar de novo"] });
+    const versoes = { versao: "1.2.3", atual: "1.2.4", voltando: true };
+    await mostra("voltar", { etapa: "voltar", ...versoes }, {
+      titulo: "Voltar para a versão 1.2.3?",
+      textos: ["Você usa a 1.2.4. Seus dados e pontos continuam."],
+      botoes: ["Voltar", "Cancelar"],
+    });
+    await mostra("sem anterior", { etapa: "sem-anterior", atual: "1.2.4", voltando: true }, {
+      titulo: "Não há versão anterior", textos: ["Não encontrei uma versão antes da 1.2.4 que funcione com os seus dados."], botoes: ["Fechar"],
+    });
+    await mostra("erro no download", { etapa: "erro", ...versoes, erro: "o download parou" }, {
+      titulo: "Não consegui voltar de versão",
+      textos: ["O relógio continua funcionando.", "o download parou"],
+      botoes: ["Tentar de novo"],
+    });
+    janela("atualizar").close();
+    await ate(() => !janela("atualizar"), "a janela fechar", 5000);
   });
 
   await daPagina("A19");

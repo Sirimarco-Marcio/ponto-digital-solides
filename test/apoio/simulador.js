@@ -19,7 +19,7 @@ const assentar = async (voltas = 20) => {
   for (let i = 0; i < voltas; i++) await new Promise((r) => setImmediate(r));
 };
 
-async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = true, agora = "2026-12-29T08:00:00", solides = {}, bater, presos = [], empacotado = false, github = {} } = {}) {
+async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = true, agora = "2026-12-29T08:00:00", solides = {}, bater, presos = [], empacotado = false, versao = "1.2.1", github = {} } = {}) {
   solides = Object.assign(solides, { dias: {}, previsto: "08:00", modo: "ok", adiantado: 0, html: null, semData: false, ...solides });
   if (conta) fs.writeFileSync(path.join(pasta, "conta.bin"), JSON.stringify({ codigo: "0000", pin: "1111" }));
   const gravar = (nome, v) => fs.writeFileSync(path.join(pasta, nome), typeof v === "string" ? v : JSON.stringify(v));
@@ -28,19 +28,22 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
 
   const s = { pasta, solides, cliques: 0, logins: 0, pedidos: 0, tentativas: 0, spawns: 0, notificacoes: [], baloes: [], erros: [] };
   // Atualização: GitHub de mentira, download que o teste conduz e instalação que só é contada.
-  Object.assign(s, { github: { tag: "v1.2.2", falha: false, ...github }, downloads: [], instalacoes: 0, saidas: 0, telas: [], avisosClicaveis: [] });
+  Object.assign(s, { versao, github: { tag: "v1.2.2", versoes: [], falha: false, ...github }, downloads: [], instalacoes: 0, saidas: 0, telas: [], avisosClicaveis: [] });
   const falsoInstalar = {
     baixar: (nova, pasta, buscar, aoAndar) => new Promise((concluir, falhar) =>
-      s.downloads.push({ andar: aoAndar, concluir: () => concluir(path.join(pasta, "pacote-falso")), falhar: (m) => falhar(typeof m === "string" ? new Error(m) : m) })),
+      s.downloads.push({ versao: nova.versao, andar: aoAndar, concluir: () => concluir(path.join(pasta, "pacote-falso")), falhar: (m) => falhar(typeof m === "string" ? new Error(m) : m) })),
     instalarWindows: async () => void s.instalacoes++,
     instalarLinux: async () => void s.instalacoes++,
     limparSobras() {},
   };
-  const doGithub = async () => {
+  const doGithub = async (url) => {
+    if (s.github.espera) await s.github.espera;
     await assentar(2);
     if (s.github.falha) throw new Error("net::ERR_INTERNET_DISCONNECTED");
     const assets = ["Instalar-Relogio-de-Ponto.exe", "relogio-de-ponto-linux.tar.gz"].map((name) => ({ name, digest: `sha256:${"0".repeat(64)}` }));
-    return { ok: true, status: 200, json: async () => ({ tag_name: s.github.tag, assets }) };
+    const ultima = { tag_name: s.github.tag, assets };
+    const lista = s.github.versoes.map((tag_name) => ({ tag_name, assets }));
+    return { ok: true, status: 200, json: async () => (url.includes("/latest") ? ultima : lista) };
   };
   // No Linux o main.js reabriria o app para escolher a tela, se ela não vier na linha de comando.
   const argv = [...process.argv];
@@ -179,7 +182,7 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
         getPath: (n) => caminhos[n] || pasta,
         setPath: (n, v) => (caminhos[n] = v),
         getAppPath: () => RAIZ,
-        getVersion: () => "1.2.1",
+        getVersion: () => s.versao,
         setAppUserModelId() {},
         requestSingleInstanceLock: () => true,
         on() {},
@@ -188,7 +191,7 @@ async function simular({ pasta = novaPasta(), config, arquivos = {}, conta = tru
       },
       BrowserWindow: Janela,
       Menu: { buildFromTemplate: (t) => ((inst.itens = t), { popup() {} }) },
-      net: { fetch: (url) => (String(url).startsWith("https://api.github.com/") ? doGithub() : Promise.reject(new Error("teste tentou usar a rede"))) },
+      net: { fetch: (url) => (String(url).startsWith("https://api.github.com/") ? doGithub(String(url)) : Promise.reject(new Error("teste tentou usar a rede"))) },
       Notification: class {
         constructor(o) { this.o = o; }
         on(ev, f) { if (ev === "click") this.aoClicar = f; }

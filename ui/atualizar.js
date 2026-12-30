@@ -1,13 +1,20 @@
 const el = (id) => document.getElementById(id);
 // Cada etapa: o que escrever e os botões [ação, texto]; o primeiro é o de destaque.
 const TELAS = {
-  procurando: () => ({ titulo: "Procurando atualização…", barra: null }),
+  procurando: ({ voltando }) => ({ titulo: voltando ? "Procurando a versão anterior…" : "Procurando atualização…", barra: null }),
   "em-dia": ({ atual }) => ({
     titulo: "O relógio está atualizado", texto: `Você já usa a versão ${atual}, a mais nova.`, botoes: [["fechar", "Fechar"]],
   }),
   disponivel: ({ versao, atual }) => ({
     titulo: `Versão ${versao} disponível`, texto: `Você usa a ${atual}. Seus dados e pontos continuam.`,
     botoes: [["instalar", "Atualizar agora"], ["fechar", "Depois"]],
+  }),
+  voltar: ({ versao, atual }) => ({
+    titulo: `Voltar para a versão ${versao}?`, texto: `Você usa a ${atual}. Seus dados e pontos continuam.`,
+    botoes: [["voltar", "Voltar"], ["fechar", "Cancelar"]],
+  }),
+  "sem-anterior": ({ atual }) => ({
+    titulo: "Não há versão anterior", texto: `Não encontrei uma versão antes da ${atual} que funcione com os seus dados.`, botoes: [["fechar", "Fechar"]],
   }),
   baixando: ({ versao, porcento = 0 }) => ({ titulo: `Baixando a versão ${versao}`, barra: porcento }),
   esperando: ({ versao, naSolides }) => ({
@@ -16,9 +23,12 @@ const TELAS = {
   }),
   instalando: () => ({ titulo: "Instalando", texto: "O relógio vai fechar e abrir de novo sozinho em até 1 minuto.", barra: null }),
   // Com versão, o erro foi ao baixar ou instalar; sem ela, foi na procura.
-  erro: ({ versao, erro }) => (versao
-    ? { titulo: "Não consegui atualizar", texto: "O relógio continua funcionando.", erro, botoes: [["instalar", "Tentar de novo"], ["navegador", "Baixar pelo navegador"]] }
-    : { titulo: "Não consegui atualizar", erro, botoes: [["procurar", "Tentar de novo"]] }),
+  erro: ({ versao, erro, voltando }) => ({
+    titulo: voltando ? "Não consegui voltar de versão" : "Não consegui atualizar", erro,
+    texto: versao ? "O relógio continua funcionando." : "",
+    botoes: voltando ? [[versao ? "voltar" : "anterior", "Tentar de novo"]]
+      : versao ? [["instalar", "Tentar de novo"], ["navegador", "Baixar pelo navegador"]] : [["procurar", "Tentar de novo"]],
+  }),
 };
 
 function pintar(estado) {

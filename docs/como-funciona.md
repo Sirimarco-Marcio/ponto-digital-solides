@@ -219,6 +219,8 @@ flowchart TD
 
 Os seus dados ficam em outra pasta e não são tocados.
 
+**Voltar uma versão** usa o mesmo caminho: você pede no menu, a janela mostra para qual versão vai e só baixa depois do seu sim. Depois de voltar, ele não avisa mais da versão que você deixou; avisa quando sair uma mais nova. A exceção é a 1.2.3, que ainda não sabe disso: ela avisa da mais nova no dia seguinte. Não volta para antes da 1.2.3, porque as anteriores não têm garantia de ler os dados de hoje.
+
 ## 10. Mapa do código
 
 `main.js` liga as partes. Os arquivos de `src/` fazem uma coisa cada, e quase todos são contas puras, sem tela nem internet: por isso dá para testar cada um sozinho.
@@ -258,7 +260,7 @@ flowchart LR
 | `src/historico.js` | Junta os dias lidos e gera o `pontos.txt` |
 | `src/inicio.js` | Iniciar junto com o computador |
 | `src/tela.js` | X11 ou Wayland, no Linux |
-| `src/atualizacao.js` | Procura versão nova |
+| `src/atualizacao.js` | Procura a versão nova e a anterior |
 | `src/instalar.js` | Baixa, confere e instala a versão nova |
 | `ui/timer.js` | O relógio |
 | `ui/pontos.js` | O balão dos pontos e as perguntas |
@@ -266,7 +268,7 @@ flowchart LR
 | `ui/config.js` | Tela de configurações |
 | `ui/corrigir.js` | Correção de pontos do modo manual |
 | `ui/historico.js` | Tela "Todos os pontos" |
-| `ui/atualizar.js` | Janela da atualização, com a barra de progresso |
+| `ui/atualizar.js` | Janela de atualizar e de voltar uma versão, com a barra de progresso |
 
 ## 11. Testes
 

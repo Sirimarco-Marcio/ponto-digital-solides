@@ -166,6 +166,8 @@ Quando sai uma versão nova, aparecem uma notificação e um ponto verde no rel�
 
 ![A janela de atualização, com a barra de progresso](docs/atualizacao.png)
 
+**Não gostou da versão nova?** Botão direito > **Voltar uma versão…**. O relógio mostra para qual versão vai, e só troca se você confirmar. Seus pontos e configurações continuam. Para ir para a mais nova de novo: **Procurar atualização**.
+
 Até a versão 1.1.1, o clique só abre o download no navegador: baixe e instale por cima uma vez.
 
 **Windows**
