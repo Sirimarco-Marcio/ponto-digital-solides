@@ -64,12 +64,13 @@ test("U40b download lento, mas sem parar, termina", async (t) => {
   t.after(() => fs.rmSync(raiz, { recursive: true, force: true }));
   const partes = ["um ", "dois ", "tres ", "quatro ", "cinco ", "seis"];
   const sha256 = createHash("sha256").update(partes.join("")).digest("hex");
-  // 6 pedaços a cada 100 ms: 600 ms no total, com o limite de 300 ms entre eles.
+  // 6 pedaços a cada 100 ms: 600 ms no total, com o limite de 300 ms entre eles. O tempo é simulado: a máquina ocupada não conta.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const buscar = async (url, { signal } = {}) => {
     let i = 0;
     return new Response(new ReadableStream({
       async pull(c) {
-        await new Promise((ok) => setTimeout(ok, 100));
+        t.mock.timers.tick(100);
         if (signal?.aborted) return c.error(signal.reason);
         c.enqueue(new TextEncoder().encode(partes[i++]));
         if (i === partes.length) c.close();
